@@ -20,7 +20,7 @@ test.describe("desktop", () => {
     }
     await expect(
       nav.getByRole("link", { name: "Seguir por RSS" }),
-    ).toHaveAttribute("href", "/rss.xml");
+    ).toHaveAttribute("href", "/saindo-de/belem/#rss");
     await expect(page.getByRole("button", { name: /menu/i })).toBeHidden();
     const color = (loc: Locator) =>
       loc.evaluate((el) => getComputedStyle(el).color);
@@ -40,7 +40,7 @@ test.describe("desktop", () => {
     const footer = page.locator("footer");
     await expect(
       footer.getByRole("link", { name: "Feeds RSS" }),
-    ).toHaveAttribute("href", "/rss.xml");
+    ).toHaveAttribute("href", "/saindo-de/belem/#rss");
     await expect(
       footer.getByRole("link", { name: "Sugerir uma pauta" }),
     ).toHaveAttribute("href", "/sobre/#relato");

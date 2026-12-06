@@ -4,8 +4,10 @@ import {
   Instrument_Serif,
   JetBrains_Mono,
 } from "next/font/google";
+import { CityProvider } from "@/components/city/CityProvider";
 import { Footer } from "@/components/Footer";
 import { Nav } from "@/components/Nav";
+import { getCities } from "@/lib/data";
 import { siteUrl } from "@/lib/site";
 import "./globals.css";
 
@@ -40,14 +42,21 @@ export default function RootLayout({
 }: {
   children: React.ReactNode;
 }) {
+  const cities = getCities().map(({ slug, name, iata }) => ({
+    slug,
+    name,
+    iata,
+  }));
   return (
     <html
       lang="pt-BR"
       className={`${interTight.variable} ${instrumentSerif.variable} ${jetbrainsMono.variable}`}
     >
       <body>
-        <Nav />
-        {children}
+        <CityProvider cities={cities}>
+          <Nav />
+          {children}
+        </CityProvider>
         <Footer />
       </body>
     </html>
