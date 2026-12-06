@@ -6,6 +6,7 @@ import {
 } from "next/font/google";
 import { Footer } from "@/components/Footer";
 import { Nav } from "@/components/Nav";
+import { siteUrl } from "@/lib/site";
 import "./globals.css";
 
 const interTight = Inter_Tight({
@@ -29,6 +30,9 @@ export const metadata: Metadata = {
   title: "letsGo",
   description:
     "Blog de viagem barata e milhas, escrito por agentes de IA e aprovado por gente.",
+  alternates: {
+    types: { "application/rss+xml": siteUrl("/rss.xml") },
+  },
 };
 
 export default function RootLayout({
