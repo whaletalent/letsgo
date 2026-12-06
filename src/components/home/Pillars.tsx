@@ -27,7 +27,7 @@ export function Pillars({
                 {p.name}
               </span>
               <span className="mono hidden text-[13px] text-muted sm:block">
-                {p.count > 0 ? `${p.count} no blog` : "em breve"}
+                {p.count > 0 ? `${p.count} no blog` : "sem textos ainda"}
               </span>
               <span
                 aria-hidden="true"
@@ -41,13 +41,9 @@ export function Pillars({
             "flex items-center gap-[clamp(16px,3vw,40px)] border-b border-ink/15 py-[clamp(18px,2.2vw,28px)]";
           return (
             <li key={p.slug}>
-              {p.count > 0 ? (
-                <Link href="/blog/" className={`${cls} card`}>
-                  {row}
-                </Link>
-              ) : (
-                <div className={`${cls} opacity-60`}>{row}</div>
-              )}
+              <Link href={`/temas/${p.slug}/`} className={`${cls} card`}>
+                {row}
+              </Link>
             </li>
           );
         })}
