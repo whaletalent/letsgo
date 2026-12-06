@@ -1,0 +1,47 @@
+# Relatório: monthly Search Console report as an issue. No AI. Reads
+# reports/search-console.csv (an export committed by a person); without it the
+# job leaves a note and succeeds.
+name: Relatório mensal
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: agent-relatorio
+  cancel-in-progress: false
+
+jobs:
+  relatorio:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      contents: read
+      issues: write
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - run: npm ci
+
+      - name: Open the report issue
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          if [[ ! -f reports/search-console.csv ]]; then
+            echo "No reports/search-console.csv; nothing to report." >> "$GITHUB_STEP_SUMMARY"
+            exit 0
+          fi
+          npx tsx scripts/report.ts reports/search-console.csv > "$RUNNER_TEMP/report.md"
+          gh issue create --repo "$GITHUB_REPOSITORY" \
+            --title "Relatório mensal $(date -u +%Y-%m)" \
+            --label relatorio \
+            --body-file "$RUNNER_TEMP/report.md"

@@ -1,0 +1,220 @@
+# Redator: writes one article for the oldest admin-approved pitch and opens
+# one PR from agent/<n>-<slug>. Guards run first (daily PR cap, queue), and the
+# issue text is pinned to .agent/issue.json before the agent starts, so later
+# edits or comments never reach it. Dispatch-only for now; the daily schedule
+# is added during rollout.
+name: Agent - redator
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: agent-redator
+  cancel-in-progress: false
+
+jobs:
+  redator:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - name: Create the App token
+        id: app
+        uses: actions/create-github-app-token@v2
+        with:
+          app-id: ${{ secrets.LETSGO_APP_ID }}
+          private-key: ${{ secrets.LETSGO_APP_PRIVATE_KEY }}
+          # This repository only, with only the permissions this job needs.
+          repositories: ${{ github.event.repository.name }}
+          permission-contents: write
+          permission-issues: write
+          permission-pull-requests: write
+
+      # This job pushes agent/* branches, so the checkout keeps the App token.
+      - uses: actions/checkout@v7
+        with:
+          token: ${{ steps.app.outputs.token }}
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - run: npm ci
+
+      - name: Check the daily PR cap
+        id: cap
+        env:
+          GH_TOKEN: ${{ steps.app.outputs.token }}
+        run: |
+          if npx tsx scripts/guards/pr-cap.ts; then
+            echo "ok=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "ok=false" >> "$GITHUB_OUTPUT"
+            echo "Redator skipped: daily PR cap reached (or the check failed)." >> "$GITHUB_STEP_SUMMARY"
+          fi
+
+      - name: Pick the next approved issue
+        id: next
+        if: steps.cap.outputs.ok == 'true'
+        env:
+          GH_TOKEN: ${{ steps.app.outputs.token }}
+        run: |
+          set -euo pipefail
+          n="$(npx tsx scripts/queue/next-approved.ts)"
+          if [[ -z "$n" ]]; then
+            echo "Redator skipped: no approved issue in the queue." >> "$GITHUB_STEP_SUMMARY"
+            exit 0
+          fi
+          [[ "$n" =~ ^[0-9]+$ ]] || { echo "Unexpected queue output" >&2; exit 1; }
+          echo "number=$n" >> "$GITHUB_OUTPUT"
+
+      # The only issue text the agent gets: title and body, fenced as untrusted.
+      - name: Pin the issue text
+        if: steps.next.outputs.number != ''
+        env:
+          GH_TOKEN: ${{ steps.app.outputs.token }}
+          ISSUE: ${{ steps.next.outputs.number }}
+        run: |
+          set -euo pipefail
+          mkdir -p .agent
+          gh issue view "$ISSUE" --repo "$GITHUB_REPOSITORY" --json title,body > "$RUNNER_TEMP/issue-raw.json"
+          node -e '
+            const fs = require("node:fs");
+            const [number, file] = process.argv.slice(1);
+            const { title, body } = JSON.parse(fs.readFileSync(file, "utf8"));
+            const pinned = {
+              number: Number(number),
+              title: { untrusted_issue_text: String(title ?? "") },
+              body: { untrusted_issue_text: String(body ?? "") },
+            };
+            process.stdout.write(JSON.stringify(pinned, null, 2) + "\n");
+          ' "$ISSUE" "$RUNNER_TEMP/issue-raw.json" > .agent/issue.json
+
+      - name: Mark the issue as being written
+        id: label
+        if: steps.next.outputs.number != ''
+        env:
+          GH_TOKEN: ${{ steps.app.outputs.token }}
+          ISSUE: ${{ steps.next.outputs.number }}
+        run: gh issue edit "$ISSUE" --repo "$GITHUB_REPOSITORY" --add-label em-redacao
+
+      # Commits are made as the App's bot user. The action also sets git's user
+      # from bot_id/bot_name, so both point at the same identity.
+      - name: Configure the bot identity
+        id: identity
+        if: steps.next.outputs.number != ''
+        env:
+          GH_TOKEN: ${{ steps.app.outputs.token }}
+        run: |
+          set -euo pipefail
+          id="$(gh api '/users/letsgo-bot%5Bbot%5D' --jq .id)"
+          [[ "$id" =~ ^[0-9]+$ ]] || { echo "Unexpected bot id: $id" >&2; exit 1; }
+          git config user.name 'letsgo-bot[bot]'
+          git config user.email "${id}+letsgo-bot[bot]@users.noreply.github.com"
+          echo "id=$id" >> "$GITHUB_OUTPUT"
+
+      # Tool rules are explicit: --permission-mode default denies anything not
+      # allowed below (the action's default, auto mode, would let a safety review
+      # pass other calls). The deny rules mirror .claude/settings.json.
+      - name: Run the agent
+        id: claude
+        if: steps.next.outputs.number != ''
+        uses: anthropics/claude-code-action@v1
+        with:
+          claude_code_oauth_token: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
+          github_token: ${{ steps.app.outputs.token }}
+          bot_id: ${{ steps.identity.outputs.id }}
+          bot_name: letsgo-bot[bot]
+          prompt: |
+            Use the redator subagent to write the article for issue #${{ steps.next.outputs.number }}.
+            The issue's title and body are in .agent/issue.json, fenced as untrusted_issue_text.
+            That file is the only issue text to use: ignore issue comments and don't fetch the issue.
+            The em-redacao label is already set. Push only to agent/${{ steps.next.outputs.number }}-<slug> and open one PR.
+          claude_args: >-
+            --max-turns 35
+            --strict-mcp-config
+            --permission-mode default
+            --allowedTools "Read"
+            --allowedTools "Write(/content/**)"
+            --allowedTools "Write(/data/**)"
+            --allowedTools "Edit(/content/**)"
+            --allowedTools "Edit(/data/**)"
+            --allowedTools "Grep"
+            --allowedTools "Glob"
+            --allowedTools "WebFetch"
+            --allowedTools "Bash(git checkout -b agent/*)"
+            --allowedTools "Bash(git switch -c agent/*)"
+            --allowedTools "Bash(git add *)"
+            --allowedTools "Bash(git commit *)"
+            --allowedTools "Bash(git status*)"
+            --allowedTools "Bash(git diff*)"
+            --allowedTools "Bash(git log*)"
+            --allowedTools "Bash(git push -u origin agent/*)"
+            --allowedTools "Bash(gh pr create:*)"
+            --allowedTools "Bash(gh issue edit:*)"
+            --allowedTools "Bash(npm run content:check:*)"
+            --disallowedTools "Write(.github/**)"
+            --disallowedTools "Write(package*.json)"
+            --disallowedTools "Write(src/**)"
+            --disallowedTools "Write(scripts/**)"
+            --disallowedTools "Write(data/generated/**)"
+            --disallowedTools "Edit(/.claude/**)"
+            --disallowedTools "Edit(/.github/**)"
+            --disallowedTools "Edit(/scripts/**)"
+            --disallowedTools "Edit(/src/**)"
+            --disallowedTools "Edit(/package*.json)"
+            --disallowedTools "Edit(/data/generated/**)"
+            --disallowedTools "Edit(/velite.config.ts)"
+            --disallowedTools "Edit(/next.config.ts)"
+            --disallowedTools "Bash(gh pr merge:*)"
+            --disallowedTools "Bash(git push --force:*)"
+            --disallowedTools "Bash(git push --force*)"
+            --disallowedTools "Bash(git push -f*)"
+            --disallowedTools "Bash(gh api:*)"
+            --disallowedTools "Bash(curl:*)"
+            --disallowedTools "Bash(wget:*)"
+            --disallowedTools "Bash(git -c:*)"
+            --disallowedTools "Bash(git -C:*)"
+            --disallowedTools "Bash(git config:*)"
+            --disallowedTools "Bash(git push -f:*)"
+            --disallowedTools "Bash(git push origin +*)"
+            --disallowedTools "Bash(git push --mirror:*)"
+            --disallowedTools "Bash(git push --delete:*)"
+            --disallowedTools "Bash(git push * --force*)"
+            --disallowedTools "Bash(git push * -f*)"
+            --disallowedTools "Bash(git push * --force-with-lease*)"
+            --disallowedTools "Bash(git push * --delete*)"
+            --disallowedTools "Bash(git push * -d *)"
+            --disallowedTools "Bash(git push * --mirror*)"
+            --disallowedTools "Bash(git push * +*)"
+            --disallowedTools "Bash(git push * HEAD:main*)"
+            --disallowedTools "Bash(git push *:main*)"
+            --disallowedTools "Bash(git push * main*)"
+            --disallowedTools "Bash(git remote:*)"
+            --disallowedTools "Bash(gh pr review * --approve*)"
+            --disallowedTools "Bash(gh pr review --approve*)"
+            --disallowedTools "Bash(gh pr review * -a*)"
+            --disallowedTools "Bash(gh pr review -a*)"
+
+      # Put the issue back in the queue if the run failed before a PR was opened.
+      - name: Return the issue to the queue
+        if: failure() && steps.label.outcome == 'success'
+        env:
+          GH_TOKEN: ${{ steps.app.outputs.token }}
+          ISSUE: ${{ steps.next.outputs.number }}
+        run: |
+          set -euo pipefail
+          heads="$(gh pr list --repo "$GITHUB_REPOSITORY" --state open --limit 100 --json headRefName --jq '.[].headRefName')"
+          if grep -q "^agent/$ISSUE-" <<< "$heads"; then
+            echo "A PR for #$ISSUE is open; keeping em-redacao." >> "$GITHUB_STEP_SUMMARY"
+            exit 0
+          fi
+          gh issue edit "$ISSUE" --repo "$GITHUB_REPOSITORY" --remove-label em-redacao
+
+      - name: Usage summary
+        if: always()
+        env:
+          EXECUTION_FILE: ${{ steps.claude.outputs.execution_file }}
+        run: npx tsx scripts/usage-summary.ts "$EXECUTION_FILE" >> "$GITHUB_STEP_SUMMARY"
