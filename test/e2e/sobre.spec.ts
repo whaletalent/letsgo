@@ -36,7 +36,10 @@ test("the suggestion form opens a prefilled GitHub issue in a new tab", async ({
     () => (window as unknown as { opened: string[] }).opened,
   );
   expect(url).toContain("github.com/whaletalent/letsgo/issues/new");
-  expect(url).toContain("labels=sugestao-leitor");
+  const p = new URL(url).searchParams;
+  expect(p.get("labels")).toBe("sugestao-leitor");
+  expect(p.get("tipo")).toBe("pauta");
+  expect(p.get("pergunta")).toBe("Dá para ir a Santiago?");
   expect(target).toBe("_blank");
   expect(features).toBe("noopener");
 });

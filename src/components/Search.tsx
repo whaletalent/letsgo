@@ -43,8 +43,10 @@ export function Search({ query }: { query: string }) {
   useEffect(() => {
     if (q === "") return;
     let live = true;
+    // Drop stale results as soon as the query changes.
+    setResults([]);
+    setState("loading");
     const timer = setTimeout(async () => {
-      setState("loading");
       try {
         const pf = await loadPagefind();
         const found = await pf.search(q);
@@ -91,6 +93,7 @@ export function Search({ query }: { query: string }) {
                 <a href={r.url} className="font-semibold text-ink">
                   {r.title}
                 </a>
+                {/* First-party content: Pagefind escapes text and emits only <mark>. */}
                 <p
                   className="mt-1 [&_mark]:bg-sun/40 [&_mark]:text-ink"
                   dangerouslySetInnerHTML={{ __html: r.excerpt }}

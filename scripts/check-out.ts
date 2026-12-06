@@ -4,7 +4,8 @@ import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 
-const ATTR = /\b(?:href|src)=(?:"([^"]*)"|'([^']*)')/g;
+const ATTR =
+  /\b(href|src|action|poster|srcset|imagesrcset)=(?:"([^"]*)"|'([^']*)')/g;
 
 function htmlFiles(dir: string): string[] {
   return readdirSync(dir, { withFileTypes: true }).flatMap((e) => {
@@ -19,10 +20,16 @@ export function checkOut(dir: string, base: string): string[] {
   for (const file of htmlFiles(dir)) {
     const html = readFileSync(file, "utf8");
     for (const m of html.matchAll(ATTR)) {
-      const href = m[1] ?? m[2] ?? "";
-      if (!href.startsWith("/") || href.startsWith("//")) continue;
-      if (href === base || href.startsWith(`${base}/`)) continue;
-      offenders.push(`${file}:${href}`);
+      const value = m[2] ?? m[3] ?? "";
+      // srcset values are comma-separated "url descriptor" candidates.
+      const urls = m[1].endsWith("srcset")
+        ? value.split(",").map((c) => c.trim().split(/\s+/)[0])
+        : [value];
+      for (const href of urls) {
+        if (!href.startsWith("/") || href.startsWith("//")) continue;
+        if (href === base || href.startsWith(`${base}/`)) continue;
+        offenders.push(`${file}:${href}`);
+      }
     }
   }
   return offenders;

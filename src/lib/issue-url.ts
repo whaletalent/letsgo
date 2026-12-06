@@ -9,15 +9,21 @@ export function suggestionIssueUrl(
   fields: { a: string; b: string },
 ): string {
   const pauta = kind === "pauta";
-  const title = `${pauta ? "Pauta" : "Correção"}: ${fields.a.trim()}`;
-  const lines = pauta
-    ? [`Pergunta: ${fields.a.trim()}`, `Fonte: ${fields.b.trim()}`]
-    : [`Página: ${fields.a.trim()}`, `O que está errado: ${fields.b.trim()}`];
+  const a = fields.a.trim();
+  const b = fields.b.trim();
+  // GitHub ignores `body` for issue forms: only title, labels and the field
+  // ids from sugestao.yml (tipo, pergunta, fonte) prefill. `tipo` must equal
+  // the dropdown option text exactly. For a correction, the page and the error
+  // share `pergunta` and the optional link goes in `fonte`.
   const query = [
-    "template=sugestao.yml",
-    "labels=sugestao-leitor",
-    `title=${encodeURIComponent(title)}`,
-    `body=${encodeURIComponent(lines.join("\n"))}`,
-  ].join("&");
+    ["template", "sugestao.yml"],
+    ["labels", "sugestao-leitor"],
+    ["title", `${pauta ? "Pauta" : "Correção"}: ${a}`],
+    ["tipo", pauta ? "pauta" : "correção"],
+    ["pergunta", pauta ? a : `Página: ${a}\nO que está errado: ${b}`],
+    ["fonte", pauta ? b : ""],
+  ]
+    .map(([k, v]) => `${k}=${encodeURIComponent(v)}`)
+    .join("&");
   return `${REPO_URL}/issues/new?${query}`;
 }

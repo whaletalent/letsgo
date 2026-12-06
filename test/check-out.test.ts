@@ -11,3 +11,11 @@ test("flags root-relative links outside the base path", () => {
 test("accepts links under the base path and ignores absolute/anchor links", () => {
   assert.deepEqual(checkOut("test/fixtures/out-good", "/letsgo"), []);
 });
+
+test("checks every srcset candidate, action and poster", () => {
+  const bad = checkOut("test/fixtures/out-srcset", "/letsgo");
+  assert.deepEqual(
+    bad.map((b) => b.split(":").pop()),
+    ["/b.png", "/enviar", "/p.jpg"],
+  );
+});
