@@ -88,3 +88,24 @@ test("entrance animation runs without reduced motion", async ({ page }) => {
   await page.goto("/");
   expect(await riseAnimation(page)).not.toBe("none");
 });
+
+test("blog filters: empty pillar shows the empty state and clearing restores the grid", async ({
+  page,
+}) => {
+  await page.goto("/blog/");
+  const pillars = page.getByRole("group", { name: "Filtrar por pilar" });
+  await expect(page.locator("main a[href^='/blog/']").first()).toBeVisible();
+  await pillars.getByRole("button", { name: "Cartões e banco" }).click();
+  await expect(
+    pillars.getByRole("button", { name: "Cartões e banco" }),
+  ).toHaveAttribute("aria-pressed", "true");
+  await expect(page.getByText("Nada por aqui com esses filtros")).toBeVisible();
+  await page.getByRole("button", { name: "Limpar filtros" }).click();
+  await expect(page.getByText("Nada por aqui com esses filtros")).toBeHidden();
+  await expect(pillars.getByRole("button", { name: "Todos" })).toHaveAttribute(
+    "aria-pressed",
+    "true",
+  );
+  await expect(page.locator("main a[href^='/blog/']")).toHaveCount(3);
+  await expect(page.locator("main a[href='/rss.xml']")).toBeVisible();
+});

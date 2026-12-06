@@ -13,11 +13,13 @@ const LONG_DATE = new Intl.DateTimeFormat("pt-BR", {
 // Absolute URLs, mailto links and in-page anchors are never prefixed.
 const PASSTHROUGH = /^(?:https?:|mailto:|#)/i;
 
+// Lower-cases and strips accents, for accent-insensitive matching.
+export function fold(text: string): string {
+  return text.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase();
+}
+
 export function slugify(text: string): string {
-  return text
-    .normalize("NFD")
-    .replace(/[̀-ͯ]/g, "")
-    .toLowerCase()
+  return fold(text)
     .replace(/[^a-z0-9]+/g, "-")
     .replace(/^-+|-+$/g, "");
 }
