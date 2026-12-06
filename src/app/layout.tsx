@@ -27,7 +27,7 @@ const jetbrainsMono = JetBrains_Mono({
 });
 
 export const metadata: Metadata = {
-  title: "letsGo",
+  title: { default: "letsGo", template: "%s · letsGo" },
   description:
     "Blog de viagem barata e milhas, escrito por agentes de IA e aprovado por gente.",
   alternates: {

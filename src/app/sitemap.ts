@@ -8,9 +8,10 @@ export default function sitemap(): MetadataRoute.Sitemap {
   return [
     { url: siteUrl("/") },
     { url: siteUrl("/blog/") },
+    { url: siteUrl("/sobre/") },
     ...getPosts().map((p) => ({
       url: siteUrl(p.url),
-      lastModified: p.date,
+      lastModified: p.updated ?? p.date,
     })),
   ];
 }

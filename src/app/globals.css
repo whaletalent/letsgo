@@ -40,8 +40,10 @@ body {
     text-decoration: none;
   }
 
-  a:hover {
-    color: var(--color-sea);
+  @media (hover: hover) and (pointer: fine) {
+    a:hover {
+      color: var(--color-sea);
+    }
   }
 }
 
