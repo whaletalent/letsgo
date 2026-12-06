@@ -9,6 +9,7 @@ import {
   parseBRNumber,
 } from "@/lib/format";
 import { updatePanel, usePanel } from "@/lib/panel-client";
+import { MAX_BALANCE } from "@/lib/panel-store";
 
 export type PanelProgram = {
   slug: string;
@@ -17,6 +18,9 @@ export type PanelProgram = {
   verified: boolean;
   checkedAt: string;
 };
+
+const validBalance = (n: number) =>
+  Number.isInteger(n) && n >= 0 && n <= MAX_BALANCE;
 
 const INT = new Intl.NumberFormat("pt-BR");
 
@@ -41,7 +45,7 @@ export function Balances({ programs }: { programs: PanelProgram[] }) {
       return;
     }
     const n = parseBRNumber(text);
-    if (!Number.isInteger(n)) return; // invalid input is never saved
+    if (!validBalance(n)) return; // invalid input is never saved
     updatePanel((s) => ({ ...s, balances: { ...s.balances, [slug]: n } }));
   }
 
@@ -76,7 +80,7 @@ export function Balances({ programs }: { programs: PanelProgram[] }) {
           const bad =
             draft !== undefined &&
             draft.trim() !== "" &&
-            !Number.isInteger(parseBRNumber(draft));
+            !validBalance(parseBRNumber(draft));
           const id = `saldo-${p.slug}`;
           return (
             <li

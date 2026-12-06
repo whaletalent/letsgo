@@ -9,16 +9,21 @@ export const SAVED_KINDS = ["post", "destino", "ferramenta"] as const;
 export type SavedKind = (typeof SAVED_KINDS)[number];
 export type SavedItem = { kind: SavedKind; slug: string };
 
-const panelSchema = z.object({
-  v: z.literal(1),
-  balances: z.record(z.string(), z.number().int().nonnegative()),
-  feeds: z.array(z.object({ to: z.string(), on: z.boolean() })),
-  saved: z.array(
-    z.object({ kind: z.enum(SAVED_KINDS), slug: z.string().min(1) }),
-  ),
+export const MAX_BALANCE = 100_000_000;
+
+const balanceSchema = z.number().int().min(0).max(MAX_BALANCE);
+const feedSchema = z.object({ to: z.string().min(1), on: z.boolean() });
+const savedSchema = z.object({
+  kind: z.enum(SAVED_KINDS),
+  slug: z.string().min(1),
 });
 
-export type PanelState = z.infer<typeof panelSchema>;
+export type PanelState = {
+  v: 1;
+  balances: Record<string, number>;
+  feeds: z.infer<typeof feedSchema>[];
+  saved: SavedItem[];
+};
 
 export const DEFAULT_PANEL: PanelState = {
   v: 1,
@@ -27,7 +32,20 @@ export const DEFAULT_PANEL: PanelState = {
   saved: [],
 };
 
-// Blocked storage, corrupt JSON and the wrong version all give the defaults.
+const isRecord = (x: unknown): x is Record<string, unknown> =>
+  typeof x === "object" && x !== null && !Array.isArray(x);
+
+// Keeps the entries that validate and drops the rest.
+function valid<T>(list: unknown, schema: z.ZodType<T>): T[] {
+  if (!Array.isArray(list)) return [];
+  return list.flatMap((entry) => {
+    const r = schema.safeParse(entry);
+    return r.success ? [r.data] : [];
+  });
+}
+
+// Blocked storage, corrupt JSON and the wrong version give the defaults. Bad
+// individual entries are dropped so one of them never wipes the whole panel.
 export function loadPanel(
   storage: Pick<Storage, "getItem"> | null,
 ): PanelState {
@@ -35,8 +53,21 @@ export function loadPanel(
   try {
     const raw = storage.getItem(PANEL_KEY);
     if (raw === null) return DEFAULT_PANEL;
-    const parsed = panelSchema.safeParse(JSON.parse(raw));
-    return parsed.success ? parsed.data : DEFAULT_PANEL;
+    const data: unknown = JSON.parse(raw);
+    if (!isRecord(data) || data.v !== 1) return DEFAULT_PANEL;
+    const balances = isRecord(data.balances)
+      ? Object.fromEntries(
+          Object.entries(data.balances).filter(
+            ([, n]) => balanceSchema.safeParse(n).success,
+          ),
+        )
+      : {};
+    return {
+      v: 1,
+      balances: balances as Record<string, number>,
+      feeds: valid(data.feeds, feedSchema),
+      saved: valid(data.saved, savedSchema),
+    };
   } catch {
     return DEFAULT_PANEL;
   }

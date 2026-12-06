@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import {
   DEFAULT_PANEL,
+  MAX_BALANCE,
   PANEL_KEY,
   clearPanel,
   effectiveFeeds,
@@ -51,8 +52,13 @@ test("the wrong version falls back to the defaults", () => {
   assert.deepEqual(loadPanel({ getItem: () => '{"v":0}' }), DEFAULT_PANEL);
 });
 
-test("a state with bad field types falls back to the defaults", () => {
-  const bad = JSON.stringify({ ...valid, balances: { smiles: "lots" } });
+test("a state whose fields all have the wrong types gives the defaults", () => {
+  const bad = JSON.stringify({
+    v: 1,
+    balances: "lots",
+    feeds: 3,
+    saved: { kind: "post" },
+  });
   assert.deepEqual(loadPanel({ getItem: () => bad }), DEFAULT_PANEL);
 });
 
@@ -130,4 +136,48 @@ test("effectiveFeeds honours stored choices, ignores unknown cities, and treats 
       { to: "recife", on: false },
     ],
   );
+});
+
+test("a bad saved entry is dropped and the good ones survive", () => {
+  const stored = JSON.stringify({
+    ...valid,
+    saved: [
+      { kind: "post", slug: "ok" },
+      { kind: "video", slug: "unknown-kind" },
+      { kind: "post" },
+      "junk",
+      { kind: "destino", slug: "lisboa" },
+    ],
+    feeds: [{ to: "belem", on: true }, { to: "manaus" }],
+  });
+  const got = loadPanel({ getItem: () => stored });
+  assert.deepEqual(got.saved, [
+    { kind: "post", slug: "ok" },
+    { kind: "destino", slug: "lisboa" },
+  ]);
+  assert.deepEqual(got.feeds, [{ to: "belem", on: true }]);
+  assert.deepEqual(got.balances, valid.balances);
+});
+
+test("an out-of-range balance is dropped and the other fields survive", () => {
+  const stored = JSON.stringify({
+    ...valid,
+    balances: {
+      smiles: 32000,
+      huge: 1e20,
+      over: MAX_BALANCE + 1,
+      negative: -1,
+      fraction: 1.5,
+      edge: MAX_BALANCE,
+    },
+  });
+  const got = loadPanel({ getItem: () => stored });
+  assert.deepEqual(got.balances, { smiles: 32000, edge: MAX_BALANCE });
+  assert.deepEqual(got.feeds, valid.feeds);
+  assert.deepEqual(got.saved, valid.saved);
+});
+
+test("the wrong version still gives the defaults even with good data", () => {
+  const stored = JSON.stringify({ ...valid, v: 2 });
+  assert.deepEqual(loadPanel({ getItem: () => stored }), DEFAULT_PANEL);
 });

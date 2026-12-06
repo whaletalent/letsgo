@@ -13,7 +13,8 @@ export function SaveButton({
 }: {
   kind: SavedKind;
   slug: string;
-  // Names the item for assistive tech, e.g. "Salvar: Lisboa".
+  // Names the item for assistive tech, e.g. "Salvar Lisboa"; aria-pressed
+  // carries the state.
   title: string;
   // Pin to the top-right corner of the nearest positioned parent.
   corner?: boolean;
@@ -25,7 +26,7 @@ export function SaveButton({
     <button
       type="button"
       aria-pressed={saved}
-      aria-label={`${label}: ${title}`}
+      aria-label={`Salvar ${title}`}
       onClick={() => toggle({ kind, slug })}
       className={`btn z-10 inline-flex h-9 items-center gap-1.5 rounded-full px-3.5 text-[13px] font-semibold ${
         saved ? "bg-ink text-paper" : "bg-paper text-ink"

@@ -49,16 +49,18 @@ function emit() {
   listeners.forEach((l) => l());
 }
 
+// One module-level listener, attached while anyone is subscribed.
+function onStorage() {
+  current = null;
+  emit();
+}
+
 function subscribe(listener: () => void) {
+  if (listeners.size === 0) window.addEventListener("storage", onStorage);
   listeners.add(listener);
-  const onStorage = () => {
-    current = null;
-    emit();
-  };
-  window.addEventListener("storage", onStorage);
   return () => {
     listeners.delete(listener);
-    window.removeEventListener("storage", onStorage);
+    if (listeners.size === 0) window.removeEventListener("storage", onStorage);
   };
 }
 

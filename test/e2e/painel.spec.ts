@@ -86,13 +86,13 @@ test("saving a post from the blog shows it in the panel after reload", async ({
 }) => {
   await page.goto("/blog/");
   const save = page
-    .getByRole("button", { name: /Salvar: Lisboa com 60 mil milhas/ })
+    .getByRole("button", { name: /Salvar Lisboa com 60 mil milhas/ })
     .first();
   await expect(save).toHaveAttribute("aria-pressed", "false");
   await expect(save).toContainText("Salvar");
   await save.click();
   const saved = page
-    .getByRole("button", { name: /Salvo: Lisboa com 60 mil milhas/ })
+    .getByRole("button", { name: /Salvar Lisboa com 60 mil milhas/ })
     .first();
   await expect(saved).toHaveAttribute("aria-pressed", "true");
   await expect(saved).toContainText("Salvo");
@@ -114,12 +114,15 @@ test("the same item stays in sync across its save buttons", async ({
 }) => {
   await page.goto("/blog/");
   const buttons = page.getByRole("button", {
-    name: /Salvar: Lisboa com 60 mil milhas/,
+    name: /Salvar Lisboa com 60 mil milhas/,
   });
   const count = await buttons.count();
   await buttons.first().click();
   await expect(
-    page.getByRole("button", { name: /Salvo: Lisboa com 60 mil milhas/ }),
+    page.getByRole("button", {
+      name: /Salvar Lisboa com 60 mil milhas/,
+      pressed: true,
+    }),
   ).toHaveCount(count);
 });
 
@@ -137,7 +140,7 @@ test("a post card is still one link to the post, with a button beside it", async
 test("saving a destination lists it in the panel", async ({ page }) => {
   await page.goto("/destinos/");
   await page
-    .getByRole("button", { name: /^Salvar: / })
+    .getByRole("button", { name: /^Salvar / })
     .first()
     .click();
   await page.goto("/painel/");
@@ -193,4 +196,23 @@ test("blocked storage does not crash the panel", async ({ page }) => {
   await page.getByLabel("Saldo em Smiles").fill("2000");
   await expect(page.getByTestId("kpi-miles")).toHaveText("2 mil");
   expect(errors).toEqual([]);
+});
+
+test("a huge balance is refused and does not wipe the rest of the panel", async ({
+  page,
+}) => {
+  await page.goto("/painel/");
+  await page.getByLabel("Saldo em Smiles").fill("5000");
+  await page.getByRole("switch", { name: "Saindo de Manaus" }).click();
+  const livelo = page.getByLabel("Saldo em Livelo");
+  await livelo.fill("99999999999999999999");
+  await expect(page.getByText("Confira os números")).toBeVisible();
+  await livelo.fill("100.000.001");
+  await expect(page.getByText("Confira os números")).toBeVisible();
+  await page.reload();
+  await expect(page.getByLabel("Saldo em Smiles")).toHaveValue("5.000");
+  await expect(page.getByLabel("Saldo em Livelo")).toHaveValue("");
+  await expect(
+    page.getByRole("switch", { name: "Saindo de Manaus" }),
+  ).toHaveAttribute("aria-checked", "true");
 });
