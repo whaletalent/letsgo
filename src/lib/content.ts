@@ -18,17 +18,25 @@ const published: Post[] = [...guias, ...noticias, ...relatos]
   .filter((p) => !p.draft)
   .sort((a, b) => b.date.localeCompare(a.date));
 
+// Posts for a city: those tagged `todas` plus those tagged with the city.
+export function filterByCity<T extends { cidades: readonly string[] }>(
+  posts: T[],
+  city: string,
+): T[] {
+  return posts.filter(
+    (p) => p.cidades.includes("todas") || p.cidades.includes(city),
+  );
+}
+
 export function getPosts(
   opts: { pillar?: string; format?: string; city?: string } = {},
 ): Post[] {
-  return published.filter(
+  const matches = published.filter(
     (p) =>
       (!opts.pillar || p.pillar === opts.pillar) &&
-      (!opts.format || p.format === opts.format) &&
-      (!opts.city ||
-        p.cidades.includes("todas") ||
-        p.cidades.includes(opts.city)),
+      (!opts.format || p.format === opts.format),
   );
+  return opts.city ? filterByCity(matches, opts.city) : matches;
 }
 
 export function getPost(slug: string): Post | undefined {

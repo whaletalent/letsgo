@@ -9,8 +9,11 @@ export type FeedPost = Pick<
   "slug" | "title" | "description" | "date" | "url"
 > & { draft?: boolean };
 
+// Control characters are illegal in XML 1.0, even escaped.
 const escapeXml = (s: string) =>
   s
+    // eslint-disable-next-line no-control-regex -- intentional
+    .replace(/[\x00-\x08\x0B\x0C\x0E-\x1F]/g, "")
     .replace(/&/g, "&amp;")
     .replace(/</g, "&lt;")
     .replace(/>/g, "&gt;")

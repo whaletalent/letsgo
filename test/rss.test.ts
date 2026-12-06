@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { afterEach, beforeEach, test } from "node:test";
 import { XMLParser } from "fast-xml-parser";
+import { filterByCity } from "../src/lib/content";
 import { buildFeed, cityFeed } from "../src/lib/rss";
 
 const originalBasePath = process.env.NEXT_PUBLIC_BASE_PATH;
@@ -76,11 +77,24 @@ test("buildFeed never emits a draft", () => {
   assert.doesNotMatch(xml, /blog\/d\//);
 });
 
-test("cityFeed for belem includes posts tagged cidades: [todas]", () => {
-  const xml = cityFeed("belem");
-  const links = items(xml).map((i: { link: string }) => i.link);
-  const base = "https://whaletalent.github.io/letsgo/blog/";
-  assert.ok(links.includes(`${base}nova-tabela-de-resgate/`));
-  assert.ok(links.includes(`${base}lisboa-60-mil-milhas/`));
-  assert.ok(!links.some((l: string) => l.includes("rascunho-exemplo")));
+test("buildFeed strips control characters illegal in XML 1.0", () => {
+  const xml = feed([post({ title: "Ola\u0001 mundo\u000B!" })]);
+  const [item] = items(xml);
+  assert.equal(item.title, "Ola mundo!");
+});
+
+test("filterByCity keeps todas and the city, drops other cities", () => {
+  const posts = [
+    { slug: "t", cidades: ["todas"] },
+    { slug: "b", cidades: ["belem"] },
+    { slug: "s", cidades: ["sao-luis"] },
+  ];
+  assert.deepEqual(
+    filterByCity(posts, "belem").map((p) => p.slug),
+    ["t", "b"],
+  );
+});
+
+test("cityFeed produces a parseable feed", () => {
+  assert.equal(parse(cityFeed("belem")).rss.channel.language, "pt-BR");
 });
