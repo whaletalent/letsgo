@@ -61,9 +61,8 @@ export default function FerramentasPage() {
               em 18 mil.
             </li>
             <li className="text-[15px] leading-relaxed">
-              <b>Vezes o milheiro.</b> Usamos o valor guardado em{" "}
-              <code className="mono">data/milheiro.yml</code>, com fonte e data,
-              para dizer quanto isso vale em reais.
+              <b>Vezes o milheiro.</b> Usamos o valor guardado no nosso arquivo
+              de dados, com fonte e data, para dizer quanto isso vale em reais.
             </li>
           </ol>
         </div>

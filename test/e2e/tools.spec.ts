@@ -1,6 +1,7 @@
 import { expect, test } from "@playwright/test";
 import { cardSpendBRL } from "../../src/lib/calc/fx";
-import { getPtax } from "../../src/lib/data";
+import { getMilheiro, getPrograms, getPtax } from "../../src/lib/data";
+import { verifiedLabel } from "../../src/components/tools/fields";
 import { formatBRL, formatDate } from "../../src/lib/format";
 import { TOOLS } from "../../src/components/tools/tools";
 
@@ -48,9 +49,11 @@ test("the transfer simulator turns 20.000 points, 1:1, 90 % into 38.000 milhas",
   await page.getByLabel("Bônus da campanha (%)").fill("90");
   const live = page.locator("#simulador [aria-live='polite']");
   await expect(live).toContainText("38.000 milhas");
-  // 38 milheiros at the R$ 20,00 reference value, still unverified in the data.
-  await expect(live).toContainText("R$ 760,00");
-  await expect(live).toContainText("estimativa · ainda não conferida");
+  // 38 milheiros at the first airline program's value from the data.
+  const first = getPrograms().find((p) => p.kind === "aerea")!;
+  const m = getMilheiro(first.slug);
+  await expect(live).toContainText(formatBRL(38 * m.valueBRL));
+  await expect(live).toContainText(verifiedLabel(m, formatDate));
 });
 
 test("the simulator asks to check invalid numbers instead of showing NaN", async ({
@@ -76,7 +79,12 @@ test("the FX calculator shows the PTAX date, reference label and IOF", async ({
   await expect(live).toContainText(`PTAX de ${formatDate(ptax.date)}`);
   await expect(live).toContainText("IOF de 3,5%");
   if (ptax.fallback) await expect(live).toContainText("valor de referência");
-  if (!ptax.verified) {
+  if (ptax.verified) {
+    if (!ptax.fallback) {
+      await expect(live).toContainText("cotação do Banco Central");
+    }
+    await expect(live).not.toContainText("conferido em");
+  } else {
     await expect(live).toContainText("estimativa · ainda não conferida");
   }
 });

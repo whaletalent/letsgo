@@ -7,7 +7,13 @@ import { Placeholder } from "@/components/Placeholder";
 import { Button } from "@/components/Button";
 import { reachable } from "@/lib/calc/budget";
 import type { Destination } from "@/lib/data";
-import { formatBRL, formatMiles, parseBRNumber } from "@/lib/format";
+import { verifiedLabel } from "@/components/tools/fields";
+import {
+  formatBRL,
+  formatDate,
+  formatMiles,
+  parseBRNumber,
+} from "@/lib/format";
 
 const ALL = "Todos";
 const STYLE_LABEL = {
@@ -62,7 +68,7 @@ export function DestinationExplorer({
   );
   const hasBudget = budgetText.trim() !== "";
   const budget = hasBudget ? parseBRNumber(budgetText) : NaN;
-  const badBudget = hasBudget && !Number.isFinite(budget);
+  const badBudget = hasBudget && !Number.isInteger(budget);
   // With a budget, destinations that have no price from this origin drop out
   // (never treated as 0 miles); without one, cheapest cash estimate first.
   const shown =
@@ -154,7 +160,7 @@ export function DestinationExplorer({
                 {d.days} dias, sem a passagem.
               </p>
               <p className="mono text-[11px] text-muted uppercase">
-                {d.verified ? "conferido" : "estimativa · ainda não conferida"}
+                {verifiedLabel(d, formatDate)}
               </p>
             </li>
           ))}

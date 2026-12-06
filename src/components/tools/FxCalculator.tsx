@@ -4,7 +4,7 @@ import { useState } from "react";
 import { cardSpendBRL } from "@/lib/calc/fx";
 import type { Ptax } from "@/lib/data";
 import { formatBRL, formatDate, parseBRNumber } from "@/lib/format";
-import { Field, INPUT, verifiedLabel } from "./fields";
+import { Field, INPUT } from "./fields";
 
 export function FxCalculator({ ptax }: { ptax: Ptax }) {
   const [usd, setUsd] = useState("100");
@@ -48,11 +48,7 @@ export function FxCalculator({ ptax }: { ptax: Ptax }) {
           <br />
           <span className="mono text-xs">
             {ptax.fallback ? "valor de referência" : "cotação do Banco Central"}
-            {" · "}
-            {verifiedLabel(
-              { verified: ptax.verified, checkedAt: ptax.date },
-              formatDate,
-            )}
+            {ptax.verified ? null : " · estimativa · ainda não conferida"}
           </span>
         </p>
       </div>

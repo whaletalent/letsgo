@@ -32,7 +32,7 @@ function Card({ tool }: { tool: Tool }) {
       >
         <Icon path={tool.icon} />
       </span>
-      <span className="flex flex-col gap-2">
+      <div className="flex flex-col gap-2">
         <h2 className="text-[22px] leading-tight font-semibold tracking-[-0.01em]">
           {tool.name}
         </h2>
@@ -42,7 +42,7 @@ function Card({ tool }: { tool: Tool }) {
         {tool.href === null ? (
           <span className="mono text-xs text-muted uppercase">em breve</span>
         ) : null}
-      </span>
+      </div>
     </>
   );
   const cls =
