@@ -85,11 +85,24 @@ test.describe("article page", () => {
   });
 });
 
-test.describe("article page, reduced motion", () => {
-  test.use({ reducedMotion: "reduce" });
-
-  test("hides the progress bar", async ({ page }) => {
+test.describe("article page, progress bar and motion preference", () => {
+  test("is visible by default", async ({ page }) => {
     await page.goto(PATH);
-    await expect(page.getByTestId("reading-progress")).toBeHidden();
+    const bar = page.getByTestId("reading-progress");
+    await expect(bar).toHaveCount(1);
+    // At the top the bar is scaleX(0), which has no box; scroll to give it one.
+    await page.evaluate(() => window.scrollTo(0, 400));
+    await expect(bar).toBeVisible();
+  });
+
+  test.describe("reduced motion", () => {
+    test.use({ reducedMotion: "reduce" });
+
+    test("hides the progress bar via CSS", async ({ page }) => {
+      await page.goto(PATH);
+      const bar = page.getByTestId("reading-progress");
+      await expect(bar).toBeAttached();
+      await expect(bar).toBeHidden();
+    });
   });
 });

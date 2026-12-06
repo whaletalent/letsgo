@@ -83,6 +83,8 @@ const h3 = ({ children }: ComponentProps<"h3">) => (
 );
 
 export const mdxComponents = {
+  // The page title is the only h1, so an authored `#` renders as an h2.
+  h1: h2,
   h2,
   h3,
   p: (props: ComponentProps<"p">) => <p className="mb-5" {...props} />,
