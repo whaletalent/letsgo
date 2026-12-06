@@ -38,16 +38,21 @@ const NARROW_GIT = [
   "Bash(git add *)",
   "Bash(git commit *)",
   "Bash(git status*)",
-  "Bash(git diff*)",
-  "Bash(git log*)",
+  "Bash(git diff)",
+  "Bash(git diff --stat*)",
+  "Bash(git diff --name-only*)",
+  "Bash(git log --oneline*)",
   "Bash(git push -u origin agent/*)",
 ];
+
+const ISSUE = "${{ steps.next.outputs.number }}";
+const PR = "${{ github.event.pull_request.number }}";
 
 const AGENTS = {
   pauteiro: {
     maxTurns: 15,
     allowed: [
-      "Read",
+      "Read(./**)",
       "Bash(gh issue create:*)",
       "Bash(gh issue list:*)",
       "WebSearch",
@@ -56,40 +61,36 @@ const AGENTS = {
   redator: {
     maxTurns: 35,
     allowed: [
-      "Read",
-      "Write(/content/**)",
-      "Write(/data/**)",
-      "Edit(/content/**)",
-      "Edit(/data/**)",
-      "Grep",
-      "Glob",
+      "Read(./**)",
+      "Write(./content/**)",
+      "Write(./data/**)",
+      "Edit(./content/**)",
+      "Edit(./data/**)",
       "WebFetch",
       ...NARROW_GIT,
       "Bash(gh pr create:*)",
-      "Bash(gh issue edit:*)",
+      `Bash(gh issue edit ${ISSUE} --add-label em-redacao)`,
+      `Bash(gh issue edit ${ISSUE} --remove-label em-redacao)`,
       "Bash(npm run content:check:*)",
     ],
   },
   checador: {
     maxTurns: 20,
     allowed: [
-      "Read",
-      "Grep",
+      "Read(./**)",
       "WebFetch",
-      "Bash(gh pr diff:*)",
-      "Bash(gh pr review:*)",
-      "Bash(gh pr comment:*)",
-      "Bash(gh pr edit:*)",
+      `Bash(gh pr diff ${PR})`,
+      `Bash(gh pr review ${PR} *)`,
+      `Bash(gh pr comment ${PR} *)`,
+      `Bash(gh pr edit ${PR} --add-label checado)`,
     ],
   },
   manutencao: {
     maxTurns: 20,
     allowed: [
-      "Read",
-      "Edit(/content/**)",
-      "Edit(/data/**)",
-      "Grep",
-      "Glob",
+      "Read(./**)",
+      "Edit(./content/**)",
+      "Edit(./data/**)",
       "WebFetch",
       ...NARROW_GIT,
       "Bash(gh pr create:*)",
@@ -98,6 +99,53 @@ const AGENTS = {
     ],
   },
 } as const;
+
+// Denies the workflows add on top of .claude/settings.json. They would get in
+// the way of people working locally (reading /tmp or ~/.claude, cat, echo,
+// command substitution), so they live only in the CI sessions.
+const CI_ONLY_DENY = [
+  "Read(//tmp/**)",
+  "Read(~/.*)",
+  "Read(~/.*/**)",
+  "Bash(*$(*)",
+  "Bash(*`*)",
+  "Bash(*${*)",
+  "Bash(*$*TOKEN*)",
+  "Bash(*$HOME*)",
+  "Bash(*~/*)",
+  "Bash(*/proc/*)",
+  "Bash(*/sys/*)",
+  "Bash(*/_temp/*)",
+  "Bash(env*)",
+  "Bash(printenv*)",
+  "Bash(set)",
+  "Bash(export*)",
+  "Bash(declare*)",
+  "Bash(cat *)",
+  "Bash(echo *)",
+  "Bash(printf *)",
+  "Bash(head *)",
+  "Bash(tail *)",
+  "Bash(grep *)",
+  "Bash(git commit *-F*)",
+  "Bash(git commit *--file*)",
+  "Bash(git commit *--template*)",
+  "Bash(*--body-file /*)",
+  "Bash(*--body-file=/*)",
+  "Bash(* -F /*)",
+];
+
+// Denies that .claude/settings.json must hold (mirrored from the workflows).
+const SETTINGS_MUST_DENY = [
+  "Read(./.git/**)",
+  "Read(//proc/**)",
+  "Read(//sys/**)",
+  "Read(//home/runner/work/_temp/**)",
+  "Read(//home/runner/work/_actions/**)",
+  "Bash(*--output*)",
+  "Bash(*--ext-diff*)",
+  "Bash(*--textconv*)",
+];
 
 const settingsDeny = (
   JSON.parse(readFileSync(".claude/settings.json", "utf8")) as {
@@ -138,24 +186,49 @@ for (const [name, spec] of Object.entries(AGENTS)) {
     const wf = load(name);
     const step = claudeStep(wf);
     assert.equal(step.id, "claude");
-    assert.equal(step.uses, "anthropics/claude-code-action@v1");
     const w = step.with ?? {};
     assert.equal(
       w.claude_code_oauth_token,
       "${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}",
     );
     assert.equal(w.github_token, "${{ steps.app.outputs.token }}");
-    assert.match(String(w.prompt), new RegExp(`Use the ${name} subagent`));
+    // The whole session runs as the agent, so --max-turns bounds all its work.
+    assert.doesNotMatch(String(w.prompt), /subagent/i);
     assert.doesNotMatch(String(w.prompt), /secrets\./);
 
     const args = argv(String(w.claude_args));
+    assert.deepEqual(flag(args, "--agent"), [name]);
     assert.deepEqual(flag(args, "--max-turns"), [String(spec.maxTurns)]);
     assert.ok(args.includes("--strict-mcp-config"));
     assert.deepEqual(flag(args, "--permission-mode"), ["default"]);
-    assert.deepEqual(list(flag(args, "--allowedTools")), [...spec.allowed]);
-    assert.deepEqual(list(flag(args, "--disallowedTools")), settingsDeny);
-    assert.ok(!list(flag(args, "--allowedTools")).includes("Bash(git:*)"));
-    assert.ok(!list(flag(args, "--allowedTools")).includes("Bash"));
+    const allowed = list(flag(args, "--allowedTools"));
+    assert.deepEqual(allowed, [...spec.allowed]);
+    assert.deepEqual(list(flag(args, "--disallowedTools")), [
+      ...settingsDeny,
+      ...CI_ONLY_DENY,
+    ]);
+    for (const bare of [
+      "Bash",
+      "Bash(git:*)",
+      "Read",
+      "Grep",
+      "Glob",
+      "Write",
+      "Edit",
+    ])
+      assert.ok(!allowed.includes(bare), `no bare ${bare}`);
+    assert.ok(!allowed.some((t) => /^Bash\(git (diff|log)\*\)$/.test(t)));
+  });
+
+  test(`${name}: credentials and reads locked down`, () => {
+    const step = claudeStep(load(name));
+    // allowed_bots makes the action use a credential helper, so the token
+    // never lands in .git/config.
+    assert.equal(step.with?.allowed_bots, "letsgo-bot");
+    assert.deepEqual(JSON.parse(String(step.with?.settings)), {
+      permissions: { blockReadsOutsideWorkingDirectories: true },
+    });
+    assert.equal(step.env?.CLAUDE_CODE_SUBPROCESS_ENV_SCRUB, "1");
   });
 
   test(`${name}: bot identity and usage log`, () => {
@@ -168,9 +241,21 @@ for (const [name, spec] of Object.entries(AGENTS)) {
     assert.ok(identity?.run?.includes("/users/letsgo-bot%5Bbot%5D"));
     assert.ok(identity?.run?.includes("git config user.name"));
     assert.ok(identity?.run?.includes("git config user.email"));
-    const usage = all.find((s) => s.run?.includes("scripts/usage-summary.ts"));
+    const usage = all.find((s) => s.name === "Usage summary");
     assert.ok(usage, "usage summary step");
-    assert.equal(usage.if, "always()");
+    assert.equal(usage.if, "always() && steps.claude.outcome != 'skipped'");
+    // Runs a copy taken before the agent, with plain node: nothing the agent
+    // could have written runs after it.
+    assert.equal(
+      usage.run,
+      'node "$RUNNER_TEMP/agent-tools/usage-summary.ts" "$EXECUTION_FILE" >> "$GITHUB_STEP_SUMMARY"',
+    );
+    const copy = all.findIndex((s) =>
+      /cp scripts\/usage-summary\.ts "\$RUNNER_TEMP\/agent-tools\/"/.test(
+        s.run ?? "",
+      ),
+    );
+    assert.ok(copy >= 0 && copy < all.indexOf(step), "copy before the agent");
     assert.equal(
       usage.env?.EXECUTION_FILE,
       "${{ steps.claude.outputs.execution_file }}",
@@ -181,7 +266,10 @@ for (const [name, spec] of Object.entries(AGENTS)) {
   test(`${name}: App token scoped to this repository`, () => {
     const wf = load(name);
     const app = steps(wf).find((s) => s.id === "app");
-    assert.equal(app?.uses, "actions/create-github-app-token@v2");
+    assert.match(
+      String(app?.uses),
+      /^actions\/create-github-app-token@[0-9a-f]{40}$/,
+    );
     assert.equal(app?.with?.["app-id"], "${{ secrets.LETSGO_APP_ID }}");
     assert.equal(
       app?.with?.["private-key"],
@@ -204,7 +292,12 @@ for (const name of ALL) {
       typeof wf.concurrency === "string"
         ? wf.concurrency
         : (wf.concurrency as { group: string }).group;
-    assert.equal(group, `agent-${name}`);
+    assert.equal(
+      group,
+      name === "checador"
+        ? "agent-checador-${{ github.event.pull_request.number }}"
+        : `agent-${name}`,
+    );
     assert.ok(!("schedule" in wf.on), "schedules come later");
   });
 
@@ -257,7 +350,7 @@ test("checador runs no PR code", () => {
   const [job] = Object.values(wf.jobs);
   assert.equal(
     job.if,
-    "github.event.pull_request.head.repo.full_name == github.repository && (startsWith(github.head_ref, 'agent/') || github.event.pull_request.user.login == 'letsgo-bot[bot]')",
+    "github.event.pull_request.head.repo.full_name == github.repository && (startsWith(github.head_ref, 'agent/') || github.event.pull_request.user.login == 'letsgo-bot[bot]') && !github.event.pull_request.draft",
   );
   const checkouts = job.steps.filter((s) =>
     s.uses?.startsWith("actions/checkout@"),
@@ -301,7 +394,9 @@ test("redator: queue order, pinned issue and rollback", () => {
     /--remove-label em-redacao/.test(s.run ?? ""),
   );
   assert.ok(rollback);
-  assert.match(String(rollback.if), /failure\(\)/);
+  // Also when the agent ends without a PR, not only on failure.
+  assert.equal(rollback.if, "always() && steps.label.outcome == 'success'");
+  assert.match(String(rollback.run), /headRefName/);
 });
 
 test("manutencao: build, lychee, stale data, last month's posts", () => {
@@ -329,14 +424,42 @@ test("manutencao: build, lychee, stale data, last month's posts", () => {
 test("relatorio: no AI, skips quietly without the CSV", () => {
   const text = read("relatorio");
   assert.doesNotMatch(text, /claude-code-action/);
-  assert.match(text, /scripts\/report\.ts reports\/search-console\.csv/);
+  assert.match(
+    text,
+    /scripts\/report\.ts reports\/pages\.csv reports\/queries\.csv/,
+  );
   assert.match(text, /--label relatorio/);
   assert.match(text, /--body-file/);
   assert.match(text, /GITHUB_STEP_SUMMARY/);
 });
 
-test("ci runs actionlint pinned to a version", () => {
+test("ci runs actionlint pinned to a version and digest", () => {
   const text = readFileSync(".github/workflows/ci.yml", "utf8");
-  assert.match(text, /actionlint/);
-  assert.match(text, /1\.7\.12/);
+  assert.match(text, /rhysd\/actionlint:1\.7\.12@sha256:[0-9a-f]{64}/);
+});
+
+test("third-party actions are pinned to commit SHAs", () => {
+  for (const name of ALL) {
+    for (const line of read(name).split("\n")) {
+      const m = line.match(/uses:\s*(\S+)@(\S+)(.*)$/);
+      if (
+        !m ||
+        m[1].startsWith("actions/checkout") ||
+        m[1].startsWith("actions/setup-node")
+      )
+        continue;
+      assert.match(m[2], /^[0-9a-f]{40}$/, `${name}: ${m[1]} pinned`);
+      assert.match(m[3], /# v\d/, `${name}: ${m[1]} has a version comment`);
+    }
+  }
+});
+
+test("settings.json mirrors the workflow read and git-flag denies", () => {
+  for (const rule of SETTINGS_MUST_DENY)
+    assert.ok(settingsDeny.includes(rule), rule);
+});
+
+test("usage-summary imports only node builtins, so a copy runs alone", () => {
+  const src = readFileSync("scripts/usage-summary.ts", "utf8");
+  for (const m of src.matchAll(/from "([^"]+)"/g)) assert.match(m[1], /^node:/);
 });

@@ -43,7 +43,15 @@
       "Bash(gh pr review * --approve*)",
       "Bash(gh pr review --approve*)",
       "Bash(gh pr review * -a*)",
-      "Bash(gh pr review -a*)"
+      "Bash(gh pr review -a*)",
+      "Read(./.git/**)",
+      "Read(//proc/**)",
+      "Read(//sys/**)",
+      "Read(//home/runner/work/_temp/**)",
+      "Read(//home/runner/work/_actions/**)",
+      "Bash(*--output*)",
+      "Bash(*--ext-diff*)",
+      "Bash(*--textconv*)"
     ]
   }
 }

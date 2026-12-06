@@ -1,7 +1,8 @@
-// Monthly Search Console report, as a Markdown issue body. Input: a CSV
-// export with a page and/or query column plus clicks and impressions
-// (`page,query,clicks,impressions,…`, or a Search Console "Top pages" /
-// "Top queries" export). No AI involved.
+// Monthly Search Console report, as a Markdown issue body. Input: the two
+// CSVs of a Search Console performance export (the zip holds one file per
+// dimension): pages ("Top pages" / "Páginas principais") and queries ("Top
+// queries" / "Consultas principais"), each with clicks and impressions, in
+// English or pt-BR. Either file may be missing. No AI involved.
 import { existsSync, readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 
@@ -38,20 +39,20 @@ export function parseCsv(text: string): string[][] {
 
 const ALIASES = {
   page: [
+    "top pages",
+    "páginas principais",
     "page",
     "pages",
-    "top pages",
     "página",
     "páginas",
-    "páginas principais",
   ],
   query: [
+    "top queries",
+    "consultas principais",
     "query",
     "queries",
-    "top queries",
     "consulta",
     "consultas",
-    "consultas principais",
   ],
   clicks: ["clicks", "cliques"],
   impressions: ["impressions", "impressões"],
@@ -59,20 +60,30 @@ const ALIASES = {
 
 type Totals = { key: string; clicks: number; impressions: number };
 
-function aggregate(
-  rows: string[][],
-  col: number,
-  clicks: number,
-  impressions: number,
-): Totals[] {
+// Counts are whole numbers; drop any thousands separator ("1.234", "1,234").
+const int = (s: string | undefined) =>
+  Number((s ?? "").replace(/\D/g, "")) || 0;
+
+function totals(csv: string, keyAliases: string[], what: string): Totals[] {
+  const [header, ...rows] = parseCsv(csv);
+  const names = (header ?? []).map((h) => h.trim().toLowerCase());
+  const find = (aliases: string[]) =>
+    names.findIndex((n) => aliases.includes(n));
+  const key = find(keyAliases);
+  const clicks = find(ALIASES.clicks);
+  const impressions = find(ALIASES.impressions);
+  if (key < 0 || clicks < 0 || impressions < 0)
+    throw new Error(
+      `${what} CSV needs a ${what} column plus clicks and impressions`,
+    );
   const map = new Map<string, Totals>();
   for (const r of rows) {
-    const key = (r[col] ?? "").trim();
-    if (!key) continue;
-    const t = map.get(key) ?? { key, clicks: 0, impressions: 0 };
-    t.clicks += Number(r[clicks]) || 0;
-    t.impressions += Number(r[impressions]) || 0;
-    map.set(key, t);
+    const k = (r[key] ?? "").trim();
+    if (!k) continue;
+    const t = map.get(k) ?? { key: k, clicks: 0, impressions: 0 };
+    t.clicks += int(r[clicks]);
+    t.impressions += int(r[impressions]);
+    map.set(k, t);
   }
   return [...map.values()].sort(
     (a, b) => b.clicks - a.clicks || b.impressions - a.impressions,
@@ -105,23 +116,15 @@ function table(title: string, label: string, items: Totals[]): string[] {
   return [...lines, ""];
 }
 
-export function monthlyReport(csv: string): string {
-  const [header, ...rows] = parseCsv(csv);
-  const names = (header ?? []).map((h) => h.trim().toLowerCase());
-  const find = (aliases: string[]) =>
-    names.findIndex((n) => aliases.includes(n));
-  const page = find(ALIASES.page);
-  const query = find(ALIASES.query);
-  const clicks = find(ALIASES.clicks);
-  const impressions = find(ALIASES.impressions);
-  if (clicks < 0 || impressions < 0 || (page < 0 && query < 0))
-    throw new Error(
-      "CSV needs a page or query column plus clicks and impressions",
-    );
-
+export function monthlyReport(input: {
+  pages?: string | null;
+  queries?: string | null;
+}): string {
+  if (!input.pages && !input.queries)
+    throw new Error("need the pages CSV, the queries CSV or both");
   const out = ["# Relatório mensal do Search Console", ""];
-  if (page >= 0) {
-    const pages = aggregate(rows, page, clicks, impressions);
+  if (input.pages) {
+    const pages = totals(input.pages, ALIASES.page, "page");
     out.push(
       ...table("Páginas com mais cliques", "Página", pages.slice(0, 10)),
     );
@@ -131,23 +134,29 @@ export function monthlyReport(csv: string): string {
     out.push(
       ...table("CTR baixo (impressões > 100, CTR < 1 %)", "Página", low),
     );
-  }
-  if (query >= 0)
+  } else out.push("## Páginas", "", "Sem o arquivo de páginas.", "");
+  if (input.queries)
     out.push(
       ...table(
         "Consultas com mais cliques",
         "Consulta",
-        aggregate(rows, query, clicks, impressions).slice(0, 10),
+        totals(input.queries, ALIASES.query, "query").slice(0, 10),
       ),
     );
+  else out.push("## Consultas", "", "Sem o arquivo de consultas.", "");
   return out.join("\n");
 }
 
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
-  const path = process.argv[2] ?? "reports/search-console.csv";
-  if (!existsSync(path)) {
-    console.error(`report: ${path} not found`);
+  // Usage: report.ts <pages.csv> <queries.csv>; a missing file is skipped.
+  const [pagesPath, queriesPath] = process.argv.slice(2);
+  const read = (p?: string) =>
+    p && existsSync(p) ? readFileSync(p, "utf8") : null;
+  const pages = read(pagesPath);
+  const queries = read(queriesPath);
+  if (!pages && !queries) {
+    console.error("report: no Search Console CSV found");
     process.exit(2);
   }
-  console.log(monthlyReport(readFileSync(path, "utf8")));
+  console.log(monthlyReport({ pages, queries }));
 }

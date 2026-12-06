@@ -1,6 +1,7 @@
-# Relatório: monthly Search Console report as an issue. No AI. Reads
-# reports/search-console.csv (an export committed by a person); without it the
-# job leaves a note and succeeds.
+# Relatório: monthly Search Console report as an issue. No AI. Reads the two
+# CSVs of a Search Console performance export, committed by a person as
+# reports/pages.csv and reports/queries.csv (English or pt-BR headers). With
+# neither file the job leaves a note and succeeds.
 name: Relatório mensal
 
 on:
@@ -36,11 +37,11 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
-          if [[ ! -f reports/search-console.csv ]]; then
-            echo "No reports/search-console.csv; nothing to report." >> "$GITHUB_STEP_SUMMARY"
+          if [[ ! -f reports/pages.csv && ! -f reports/queries.csv ]]; then
+            echo "No reports/pages.csv or reports/queries.csv; nothing to report." >> "$GITHUB_STEP_SUMMARY"
             exit 0
           fi
-          npx tsx scripts/report.ts reports/search-console.csv > "$RUNNER_TEMP/report.md"
+          npx tsx scripts/report.ts reports/pages.csv reports/queries.csv > "$RUNNER_TEMP/report.md"
           gh issue create --repo "$GITHUB_REPOSITORY" \
             --title "Relatório mensal $(date -u +%Y-%m)" \
             --label relatorio \
