@@ -102,6 +102,8 @@ test.describe("article page, progress bar and motion preference", () => {
       await page.goto(PATH);
       const bar = page.getByTestId("reading-progress");
       await expect(bar).toBeAttached();
+      // Scroll first: at the top the bar is scaleX(0) and has no box anyway.
+      await page.evaluate(() => window.scrollTo(0, 400));
       await expect(bar).toBeHidden();
     });
   });
