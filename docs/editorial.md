@@ -59,7 +59,7 @@ pillar, format and level: `src/lib/taxonomy.ts`.
 | `summary`     | no       | 2–4 items `{ label, value }`, shown as "Resumo em 30 segundos"                                                              |
 | `sources`     | yes      | at least one `{ label, url, checkedAt }`; `url` absolute, `checkedAt` ISO date                                              |
 | `process`     | no       | `{ issue, pr, corrections }` (integers), shown as the "how this post was made" card. Added after review, not by the redator |
-| `draft`       | no       | `true` keeps the post out of the site; default `false`                                                                      |
+| `draft`       | no       | `true` keeps the post out of the site; default `false`. Agents never set it                                                 |
 | `author`      | relato   | human author's name. Only `relato`                                                                                          |
 | `tripDate`    | relato   | ISO date of the real trip. Only `relato`                                                                                    |
 
@@ -85,6 +85,9 @@ sources:
 Body components: `<Callout>…</Callout>` for an aside, `<Figure label="…" />`
 for an image slot (`label` is its alt text). Markdown images need alt text too:
 `![Saguão do aeroporto de Belém](…)`.
+
+Agents never set `draft` in frontmatter. When `content:check` still fails
+after 3 tries, they open a draft pull request listing the failures instead.
 
 ## SEO
 
@@ -113,6 +116,7 @@ for an image slot (`label` is its alt text). Markdown images need alt text too:
   `/blog/<slug>/` of a published post, `/temas/<pillar>/`,
   `/saindo-de/<city>/`.
 - Internal links are absolute and root-relative (`/blog/x/`, not `../x` or
-  `x/`). External links start with `https://`.
-- The first paragraph (ignoring headings, quotes, imports) contains at least
-  one word of 4+ letters from the title.
+  `x/`).
+- The first paragraph (ignoring headings, `>` quotes, imports) contains at
+  least one word of 4+ letters from the title. So start the body with a text
+  paragraph: no JSX or component (`<Callout>`, `<Figure>`) before it.
