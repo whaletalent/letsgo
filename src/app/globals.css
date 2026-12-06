@@ -211,3 +211,11 @@ body {
     display: none;
   }
 }
+
+/* Gauge needle on the home Compensa card: rotates with transform only. */
+@layer components {
+  .needle {
+    transform-origin: 110px 110px;
+    transition: transform 700ms var(--ease-out-expo);
+  }
+}

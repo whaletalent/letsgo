@@ -16,7 +16,7 @@ test.describe("origin city", () => {
 
     await chip.click();
     await expect(chip).toHaveAttribute("aria-expanded", "true");
-    await page.getByRole("button", { name: /^Manaus/ }).click();
+    await nav.getByRole("button", { name: /^Manaus/ }).click();
     const manaus = nav.getByRole("button", { name: "Saindo de Manaus" });
     await expect(manaus).toBeVisible();
     await expect(manaus).toBeFocused();
@@ -38,7 +38,9 @@ test.describe("origin city", () => {
   }) => {
     await page.goto("/");
     const chip = page.getByRole("button", { name: /Saindo de/ });
-    const options = page.getByRole("button", { name: /^São Luís/ });
+    const options = page
+      .getByRole("navigation")
+      .getByRole("button", { name: /^São Luís/ });
     await chip.click();
     await expect(options).toBeVisible();
     await page.keyboard.press("Escape");
