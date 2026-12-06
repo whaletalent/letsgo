@@ -1,4 +1,5 @@
 // Tiny static server for the e2e build: node static-server.mjs <dir> <port>
+// Serves `.xml` as XML and unknown paths with `404.html`, as GitHub Pages does.
 import { createServer } from "node:http";
 import { readFile, stat } from "node:fs/promises";
 import { extname, join, normalize } from "node:path";
@@ -28,6 +29,9 @@ createServer(async (req, res) => {
     });
     res.end(body);
   } catch {
-    res.writeHead(404).end("not found");
+    // Like GitHub Pages: unknown paths get the exported 404 page.
+    const page = await readFile(join(root, "404.html")).catch(() => null);
+    res.writeHead(404, { "content-type": types[".html"] });
+    res.end(page ?? "not found");
   }
 }).listen(port, "127.0.0.1", () => console.log(`serving ${root} on ${port}`));

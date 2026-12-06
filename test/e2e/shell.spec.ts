@@ -20,7 +20,7 @@ test.describe("desktop", () => {
     }
     await expect(
       nav.getByRole("link", { name: "Seguir por RSS" }),
-    ).toHaveAttribute("href", "/saindo-de/belem/#rss");
+    ).toHaveAttribute("href", "/rss.xml");
     await expect(page.getByRole("button", { name: /menu/i })).toBeHidden();
     const color = (loc: Locator) =>
       loc.evaluate((el) => getComputedStyle(el).color);
@@ -37,6 +37,13 @@ test.describe("desktop", () => {
         .locator("footer a[href='https://github.com/whaletalent/letsgo']")
         .first(),
     ).toBeVisible();
+    const footer = page.locator("footer");
+    await expect(
+      footer.getByRole("link", { name: "Feeds RSS" }),
+    ).toHaveAttribute("href", "/rss.xml");
+    await expect(
+      footer.getByRole("link", { name: "Sugerir uma pauta" }),
+    ).toHaveAttribute("href", "/sobre/#relato");
   });
 });
 
@@ -94,7 +101,9 @@ test("blog filters: empty pillar shows the empty state and clearing restores the
 }) => {
   await page.goto("/blog/");
   const pillars = page.getByRole("group", { name: "Filtrar por pilar" });
-  await expect(page.locator("main a[href^='/blog/']").first()).toBeVisible();
+  const cards = page.locator("main a[href^='/blog/']");
+  await expect(cards.first()).toBeVisible();
+  const before = await cards.count();
   await pillars.getByRole("button", { name: "Cartões e banco" }).click();
   await expect(
     pillars.getByRole("button", { name: "Cartões e banco" }),
@@ -106,6 +115,35 @@ test("blog filters: empty pillar shows the empty state and clearing restores the
     "aria-pressed",
     "true",
   );
-  await expect(page.locator("main a[href^='/blog/']")).toHaveCount(3);
+  await expect(cards).toHaveCount(before);
   await expect(page.locator("main a[href='/rss.xml']")).toBeVisible();
+});
+
+test("unknown paths get the pt-BR 404 page with links to the blog and RSS", async ({
+  page,
+}) => {
+  const res = await page.goto("/nao-existe/");
+  expect(res?.status()).toBe(404);
+  await expect(page.locator("html")).toHaveAttribute("lang", "pt-BR");
+  await expect(
+    page.getByRole("heading", { level: 1, name: /não existe/ }),
+  ).toBeVisible();
+  const main = page.getByRole("main");
+  await expect(
+    main.getByRole("link", { name: "Ir para o blog" }),
+  ).toHaveAttribute("href", "/blog/");
+  await expect(
+    main.getByRole("link", { name: "Assinar o feed RSS" }),
+  ).toHaveAttribute("href", "/rss.xml");
+  await expect(page).toHaveTitle("Página não encontrada · letsGo");
+});
+
+test("each city has its feed at /rss/<cidade>.xml", async ({ request }) => {
+  const res = await request.get("/rss/belem.xml");
+  expect(res.status()).toBe(200);
+  const xml = await res.text();
+  expect(xml).toContain('<rss version="2.0">');
+  expect(xml).toContain("<title>letsGo: saindo de belem</title>");
+  expect(xml).toContain("/blog/lisboa-60-mil-milhas/");
+  expect((await request.get("/rss/belem/feed.xml")).status()).toBe(404);
 });

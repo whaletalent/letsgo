@@ -28,4 +28,23 @@ jobs:
       - run: npm run format:check
       - run: npm run typecheck
       - run: npm test
+      # Built under the Pages base path so the postbuild guard (check-out)
+      # catches links that would break the deploy.
       - run: npm run build
+        env:
+          NEXT_PUBLIC_BASE_PATH: /letsgo
+
+  e2e:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - run: npm ci
+      - run: npx playwright install --with-deps chromium
+      - run: npm run e2e

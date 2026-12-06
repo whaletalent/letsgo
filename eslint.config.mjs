@@ -17,6 +17,7 @@ export default tseslint.config(
       "**/playwright-report/",
       "**/test-results/",
       "**/.velite/",
+      "**/.velite-e2e/",
     ],
   },
   js.configs.recommended,
