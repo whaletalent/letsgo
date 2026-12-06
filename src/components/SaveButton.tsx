@@ -13,15 +13,15 @@ export function SaveButton({
 }: {
   kind: SavedKind;
   slug: string;
-  // Names the item for assistive tech, e.g. "Salvar Lisboa"; aria-pressed
-  // carries the state.
+  // Names the item for assistive tech, e.g. "Salvar Lisboa". The visible
+  // text stays "Salvar" in both states (WCAG 2.5.3); aria-pressed and the
+  // filled icon carry the state.
   title: string;
   // Pin to the top-right corner of the nearest positioned parent.
   corner?: boolean;
 }) {
   const { state, toggle } = usePanel();
   const saved = state.saved.some((s) => s.kind === kind && s.slug === slug);
-  const label = saved ? "Salvo" : "Salvar";
   return (
     <button
       type="button"
@@ -44,7 +44,7 @@ export function SaveButton({
       >
         <path d="M6 3h12v18l-6-4-6 4z" />
       </svg>
-      {label}
+      Salvar
     </button>
   );
 }

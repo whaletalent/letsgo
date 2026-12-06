@@ -66,7 +66,6 @@ const termSchema = z
   .object({
     term: z.string().min(1),
     definition: z.string().min(1),
-    ...base,
   })
   .strict();
 

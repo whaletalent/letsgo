@@ -62,7 +62,7 @@ export default function FerramentasPage() {
             </li>
             <li className="text-[15px] leading-relaxed">
               <b>Vezes o milheiro.</b> Usamos o valor guardado no nosso arquivo
-              de dados, com fonte e data, para dizer quanto isso vale em reais.
+              de dados para dizer quanto isso vale em reais.
             </li>
           </ol>
         </div>

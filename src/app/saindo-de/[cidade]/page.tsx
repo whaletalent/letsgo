@@ -3,6 +3,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { CopyFeed } from "@/components/city/CopyFeed";
 import { RoutesTable } from "@/components/city/RoutesTable";
+import { WRAP } from "@/components/home/SectionHead";
 import { PostCard } from "@/components/PostCard";
 import { getPosts } from "@/lib/content";
 import { getCities, getCity, getDestinations } from "@/lib/data";
@@ -29,7 +30,6 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   };
 }
 
-const wrap = "mx-auto max-w-[1320px] px-[clamp(16px,3vw,40px)] box-border";
 const eyebrow = "mono mb-4 text-xs uppercase text-muted";
 const h2 = "serif text-[clamp(44px,5.6vw,84px)] leading-[0.95]";
 
@@ -45,7 +45,7 @@ export default async function CityPage({ params }: Props) {
 
   return (
     <main>
-      <header className={`${wrap} relative pt-[clamp(40px,6vw,88px)] pb-6`}>
+      <header className={`${WRAP} relative pt-[clamp(40px,6vw,88px)] pb-6`}>
         <div
           aria-hidden="true"
           className="serif rise text-[clamp(160px,30vw,440px)] leading-[0.78] tracking-[-0.05em] text-mint select-none"
@@ -60,10 +60,10 @@ export default async function CityPage({ params }: Props) {
         </div>
       </header>
 
-      <section className={`${wrap} py-[clamp(56px,7vw,96px)]`}>
+      <section className={`${WRAP} py-[clamp(56px,7vw,96px)]`}>
         <p className={eyebrow}>Rotas · preço ida e volta</p>
         <h2 className={`${h2} mb-8`}>
-          As rotas que <em className="text-sea">mais caem</em>.
+          Quanto custa <em className="text-sea">voar daqui</em>.
         </h2>
         <RoutesTable
           originIata={city.iata}
@@ -77,7 +77,7 @@ export default async function CityPage({ params }: Props) {
         id="rss"
         className="scroll-mt-28 bg-mint py-[clamp(64px,8vw,112px)]"
       >
-        <div className={wrap}>
+        <div className={WRAP}>
           <p className={eyebrow}>RSS · sem cadastro</p>
           <h2 className="serif mb-8 text-[clamp(40px,5vw,72px)] leading-[0.95]">
             O feed de <em className="text-sea">{city.name}</em>.
@@ -90,7 +90,7 @@ export default async function CityPage({ params }: Props) {
         </div>
       </section>
 
-      <section className={`${wrap} py-[clamp(72px,9vw,130px)]`}>
+      <section className={`${WRAP} py-[clamp(72px,9vw,130px)]`}>
         <p className={eyebrow}>Para quem sai de {city.name}</p>
         <h2 className={`${h2} mb-10`}>
           Leituras <em className="text-sea">da sua cidade</em>.
@@ -121,7 +121,7 @@ export default async function CityPage({ params }: Props) {
         )}
       </section>
 
-      <section className={`${wrap} pb-[clamp(72px,9vw,130px)]`}>
+      <section className={`${WRAP} pb-[clamp(72px,9vw,130px)]`}>
         <p className={eyebrow}>Outras cidades</p>
         <div className="flex flex-wrap gap-2">
           {others.map((c) => (

@@ -5,6 +5,7 @@ import { useCity } from "@/components/city/CityProvider";
 import { Chip } from "@/components/Chip";
 import { Placeholder } from "@/components/Placeholder";
 import { formatDate, formatMiles } from "@/lib/format";
+import { estimateLabel } from "@/lib/honesty";
 import Link from "next/link";
 
 const ORBIT = "M618 300a318 170 0 1 1-636 0a318 170 0 1 1 636 0";
@@ -168,8 +169,8 @@ export function Hero({
                 <b className="text-ink">{formatMiles(miles)} milhas</b>
               </div>
               <div className="mono mt-1 text-[11px] uppercase text-muted">
-                {lisbon?.verified
-                  ? `conferido em ${formatDate(lisbon.checkedAt)}`
+                {lisbon
+                  ? estimateLabel(lisbon, formatDate)
                   : "estimativa · ainda não conferida"}
               </div>
             </div>

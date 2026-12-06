@@ -2,8 +2,10 @@
 
 import { useState } from "react";
 import { transfer } from "@/lib/calc/transfer";
-import { formatBRL, formatDate, parseBRNumber } from "@/lib/format";
-import { Field, INPUT, verifiedLabel } from "./fields";
+import { MAX_MILES } from "@/lib/calc/limits";
+import { formatBRL, formatDate, INT, parseBRNumber } from "@/lib/format";
+import { verifiedLabel } from "@/lib/honesty";
+import { Field, INPUT } from "./fields";
 
 export type AirlineProgram = {
   slug: string;
@@ -12,8 +14,6 @@ export type AirlineProgram = {
   verified: boolean;
   checkedAt: string;
 };
-
-const NUMBER = new Intl.NumberFormat("pt-BR");
 
 export function TransferSimulator({
   programs,
@@ -29,7 +29,13 @@ export function TransferSimulator({
   const p = parseBRNumber(points);
   const r = parseBRNumber(ratio);
   const b = parseBRNumber(bonus);
-  const valid = Number.isInteger(p) && r > 0 && b >= 0;
+  const valid =
+    Number.isInteger(p) &&
+    p <= MAX_MILES &&
+    r > 0 &&
+    r <= 1000 &&
+    b >= 0 &&
+    b <= 10000;
   const result = valid
     ? transfer({
         points: p,
@@ -102,7 +108,7 @@ export function TransferSimulator({
                 Você recebe
               </p>
               <p className="serif text-[clamp(48px,6vw,88px)] leading-none">
-                {NUMBER.format(result.miles)} milhas
+                {INT.format(result.miles)} milhas
               </p>
             </div>
             <p className="text-[15px] leading-relaxed text-paper/80">

@@ -40,7 +40,7 @@ test.describe("desktop", () => {
     const footer = page.locator("footer");
     await expect(
       footer.getByRole("link", { name: "Feeds RSS" }),
-    ).toHaveAttribute("href", "/saindo-de/belem/#rss");
+    ).toHaveAttribute("href", "/#rss");
     await expect(
       footer.getByRole("link", { name: "Sugerir uma pauta" }),
     ).toHaveAttribute("href", "/sobre/#relato");

@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { cardSpendBRL } from "@/lib/calc/fx";
+import { withinMoney } from "@/lib/calc/limits";
 import type { Ptax } from "@/lib/data";
 import { formatBRL, formatDate, parseBRNumber } from "@/lib/format";
 import { Field, INPUT } from "./fields";
@@ -9,9 +10,7 @@ import { Field, INPUT } from "./fields";
 export function FxCalculator({ ptax }: { ptax: Ptax }) {
   const [usd, setUsd] = useState("100");
   const amount = parseBRNumber(usd);
-  const total = Number.isFinite(amount)
-    ? cardSpendBRL(amount, ptax.rate)
-    : null;
+  const total = withinMoney(amount) ? cardSpendBRL(amount, ptax.rate) : null;
   const rate = ptax.rate.toLocaleString("pt-BR", { minimumFractionDigits: 2 });
 
   return (

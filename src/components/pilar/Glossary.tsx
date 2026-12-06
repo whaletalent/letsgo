@@ -1,5 +1,4 @@
 import type { Term } from "@/lib/data";
-import { formatDate } from "@/lib/format";
 
 export function Glossary({ terms }: { terms: readonly Term[] }) {
   return (
@@ -11,12 +10,6 @@ export function Glossary({ terms }: { terms: readonly Term[] }) {
         >
           <dt className="serif text-[30px] leading-none">{t.term}</dt>
           <dd className="text-[16px] leading-relaxed">{t.definition}</dd>
-          <dd className="mono text-xs text-muted">
-            <a href={t.source} className="lnk" rel="noopener">
-              <span className="u">Fonte</span>
-            </a>{" "}
-            · consultada em {formatDate(t.checkedAt)}
-          </dd>
         </div>
       ))}
     </dl>

@@ -6,7 +6,6 @@ import { Glossary } from "@/components/pilar/Glossary";
 import { LevelTabs, type TrailPost } from "@/components/pilar/LevelTabs";
 import { getPillars, getPosts } from "@/lib/content";
 import { getGlossary, getPrograms } from "@/lib/data";
-import { formatDate } from "@/lib/format";
 import { siteUrl } from "@/lib/site";
 import { PILLAR_SLUGS, PILLARS, type PillarSlug } from "@/lib/taxonomy";
 
@@ -156,9 +155,8 @@ export default async function PilarPage({ params }: Props) {
                     </p>
                     <p className="mono mt-auto text-xs text-muted">
                       <a href={p.source} className="lnk" rel="noopener">
-                        <span className="u">Fonte</span>
-                      </a>{" "}
-                      · consultada em {formatDate(p.checkedAt)}
+                        <span className="u">site oficial</span>
+                      </a>
                     </p>
                   </li>
                 ))}

@@ -8,7 +8,7 @@ import { Button } from "@/components/Button";
 import { SaveButton } from "@/components/SaveButton";
 import { reachable } from "@/lib/calc/budget";
 import type { Destination } from "@/lib/data";
-import { verifiedLabel } from "@/components/tools/fields";
+import { estimateLabel } from "@/lib/honesty";
 import {
   formatBRL,
   formatDate,
@@ -169,7 +169,7 @@ export function DestinationExplorer({
                 {d.days} dias, sem a passagem.
               </p>
               <p className="mono text-[11px] text-muted uppercase">
-                {verifiedLabel(d, formatDate)}
+                {estimateLabel(d, formatDate)}
               </p>
             </li>
           ))}

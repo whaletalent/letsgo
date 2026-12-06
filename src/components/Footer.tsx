@@ -18,7 +18,7 @@ const columns: { title: string; links: FooterLink[] }[] = [
     title: "FERRAMENTAS",
     links: [
       { label: "Todas as ferramentas", href: "/ferramentas/" },
-      { label: "Feeds RSS", href: "/saindo-de/belem/#rss" },
+      { label: "Feeds RSS", href: "/#rss" },
     ],
   },
   {

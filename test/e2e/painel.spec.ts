@@ -95,7 +95,7 @@ test("saving a post from the blog shows it in the panel after reload", async ({
     .getByRole("button", { name: /Salvar Lisboa com 60 mil milhas/ })
     .first();
   await expect(saved).toHaveAttribute("aria-pressed", "true");
-  await expect(saved).toContainText("Salvo");
+  await expect(saved).toContainText("Salvar");
 
   await page.goto("/painel/");
   await page.reload();

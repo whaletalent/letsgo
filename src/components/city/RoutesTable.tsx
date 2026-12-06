@@ -126,6 +126,8 @@ export function RoutesTable({
       </table>
       <p className="mono border-t border-ink/[.08] px-6 py-4 text-[11px] text-muted">
         Preço ida e volta, atualizado em {formatDate(updatedAt)}.
+        <br />
+        fonte: Aviasales/Travelpayouts (preços em cache)
       </p>
     </div>
   );

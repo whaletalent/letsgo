@@ -7,7 +7,7 @@ import { siteUrl } from "@/lib/site";
 export const metadata: Metadata = {
   title: "Destinos",
   description:
-    "Para onde ir em 2027: destinos com custo estimado por pessoa e preço em milhas saindo da sua cidade.",
+    "Para onde ir: destinos com custo estimado por pessoa e preço em milhas saindo da sua cidade.",
   alternates: { canonical: siteUrl("/destinos/") },
 };
 
@@ -22,7 +22,7 @@ export default function DestinosPage() {
             Destinos · custo estimado por pessoa
           </p>
           <h1 className="serif rise text-[clamp(56px,8vw,124px)] leading-[0.9] [animation-delay:80ms]">
-            Para onde ir <em className="text-sea">em 2027</em>.
+            Para onde <em className="text-sea">ir</em>.
           </h1>
         </div>
         <p className="rise max-w-[420px] text-[17px] leading-relaxed text-muted [animation-delay:160ms]">

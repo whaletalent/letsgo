@@ -33,9 +33,9 @@ function Card({ tool }: { tool: Tool }) {
         <Icon path={tool.icon} />
       </span>
       <div className="flex flex-col gap-2">
-        <h2 className="text-[22px] leading-tight font-semibold tracking-[-0.01em]">
+        <h3 className="text-[22px] leading-tight font-semibold tracking-[-0.01em]">
           {tool.name}
-        </h2>
+        </h3>
         <span className="text-[15px] leading-relaxed text-muted">
           {tool.desc}
         </span>
@@ -71,6 +71,7 @@ export function ToolGrid() {
           </Chip>
         ))}
       </div>
+      <h2 className="sr-only">Todas as ferramentas</h2>
       <ul
         aria-label="Ferramentas"
         className="mt-12 grid grid-cols-[repeat(auto-fill,minmax(290px,1fr))] gap-4"

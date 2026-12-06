@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { countWord } from "@/lib/format";
 import { REPO_URL } from "@/lib/site";
 import { SectionHead, WRAP } from "./SectionHead";
 
@@ -101,7 +102,7 @@ export function Pipeline() {
           eyebrow="Como este site é feito"
           title={
             <>
-              {AGENTS.length} agentes escrevem.{" "}
+              {countWord(AGENTS.length)} agentes escrevem.{" "}
               <em className="text-accent">Uma pessoa aprova.</em>
             </>
           }
@@ -149,6 +150,7 @@ export function Pipeline() {
         <div
           key={index}
           data-testid="pipeline-detail"
+          aria-live="polite"
           className="pop flex flex-wrap items-stretch gap-6"
         >
           <div className="flex min-w-0 flex-[1_1_380px] flex-col justify-center gap-3.5">

@@ -266,3 +266,29 @@ test("reachable: budget 0 or negative gives empty list and null best", () => {
 test("reachable: no destinations gives empty list and null best", () => {
   assert.deepEqual(reachable([], "GRU", 50000), { list: [], best: null });
 });
+
+test("compensa: values above the caps are invalid, never Infinity", () => {
+  assert.equal(
+    compensa({ cashPrice: 10_000_001, miles: 50000, taxes: 0 }).verdict,
+    "Confira os números",
+  );
+  assert.equal(
+    compensa({ cashPrice: 1000, miles: 100_000_001, taxes: 0 }).verdict,
+    "Confira os números",
+  );
+  assert.equal(
+    compensa({ cashPrice: 1000, miles: 50000, taxes: 1e308 }).verdict,
+    "Confira os números",
+  );
+  assert.equal(
+    compensa({ cashPrice: 10_000_000, miles: 100_000_000, taxes: 0 }).verdict,
+    "Compensa muito",
+  );
+});
+
+test("withinMoney: caps at 10.000.000", async () => {
+  const { withinMoney } = await import("../src/lib/calc/limits");
+  assert.equal(withinMoney(10_000_000), true);
+  assert.equal(withinMoney(10_000_001), false);
+  assert.equal(withinMoney(NaN), false);
+});

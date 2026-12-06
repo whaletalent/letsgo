@@ -63,7 +63,7 @@ export const TOOLS: readonly Tool[] = [
     href: null,
   },
   {
-    name: "Calendário de feriados 2027",
+    name: "Calendário de feriados",
     desc: "Emendas, dias de folga e destinos para cada feriado.",
     personas: ["Família"],
     icon: "M4 5h16v16H4zM4 10h16M9 3v4M15 3v4",

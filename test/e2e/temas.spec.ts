@@ -78,9 +78,9 @@ test("programs and glossary come from the data, with sources", async ({
   const glossary = page.getByRole("region", { name: "Glossário" });
   await expect(glossary).toContainText(terms[0].term);
   await expect(glossary).toContainText(terms[0].definition);
-  await expect(
-    glossary.getByRole("link", { name: /fonte/i }).first(),
-  ).toHaveAttribute("href", terms[0].source);
+  // Definitions are editorial: no source or "consultada em" claim.
+  await expect(glossary.getByRole("link")).toHaveCount(0);
+  await expect(glossary).not.toContainText("consultada em");
 });
 
 test("a pillar with no posts shows a friendly empty state", async ({

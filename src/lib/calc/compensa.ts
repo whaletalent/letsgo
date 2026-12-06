@@ -1,3 +1,5 @@
+import { MAX_MILES, MAX_MONEY } from "./limits";
+
 export type Verdict =
   "Compensa muito" | "Compensa" | "Pague em dinheiro" | "Confira os números";
 
@@ -25,7 +27,9 @@ export function compensa(i: {
     !Number.isFinite(taxes) ||
     miles <= 0 ||
     taxes < 0 ||
-    taxes >= cashPrice
+    taxes >= cashPrice ||
+    cashPrice > MAX_MONEY ||
+    miles > MAX_MILES
   ) {
     return INVALID;
   }

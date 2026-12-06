@@ -88,3 +88,17 @@ test("parseBRNumber returns NaN for ambiguous or invalid input", () => {
     assert.ok(Number.isNaN(parseBRNumber(t)), t);
   }
 });
+
+test("countWord spells 1-10 in pt-BR and falls back to digits", async () => {
+  const { countWord } = await import("../src/lib/format");
+  assert.equal(countWord(4), "Quatro");
+  assert.equal(countWord(1), "Um");
+  assert.equal(countWord(10), "Dez");
+  assert.equal(countWord(11), "11");
+  assert.equal(countWord(0), "0");
+});
+
+test("INT formats integers with pt-BR grouping", async () => {
+  const { INT } = await import("../src/lib/format");
+  assert.equal(INT.format(38000), "38.000");
+});

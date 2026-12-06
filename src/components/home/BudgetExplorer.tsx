@@ -6,6 +6,7 @@ import { Placeholder } from "@/components/Placeholder";
 import { reachable } from "@/lib/calc/budget";
 import type { Destination } from "@/lib/data";
 import { formatDate, formatMiles } from "@/lib/format";
+import { estimateLabel } from "@/lib/honesty";
 import { SectionHead, WRAP } from "./SectionHead";
 
 export function BudgetExplorer({
@@ -122,9 +123,7 @@ export function BudgetExplorer({
                   </div>
                 </div>
                 <p className="mono px-1 text-[11px] uppercase text-[#3C5652]">
-                  {d.verified
-                    ? `conferido em ${formatDate(d.checkedAt)}`
-                    : "estimativa · ainda não conferida"}
+                  {estimateLabel(d, formatDate)}
                 </p>
               </li>
             );

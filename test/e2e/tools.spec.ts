@@ -1,7 +1,7 @@
 import { expect, test } from "@playwright/test";
 import { cardSpendBRL } from "../../src/lib/calc/fx";
 import { getMilheiro, getPrograms, getPtax } from "../../src/lib/data";
-import { verifiedLabel } from "../../src/components/tools/fields";
+import { verifiedLabel } from "../../src/lib/honesty";
 import { formatBRL, formatDate } from "../../src/lib/format";
 import { TOOLS } from "../../src/components/tools/tools";
 
@@ -87,4 +87,17 @@ test("the FX calculator shows the PTAX date, reference label and IOF", async ({
   } else {
     await expect(live).toContainText("estimativa · ainda não conferida");
   }
+});
+
+test("huge values read Confira os números instead of Infinity", async ({
+  page,
+}) => {
+  await page.goto("/ferramentas/");
+  await page.getByLabel("Valor em dólares (US$)").fill("10.000.001");
+  const fx = page.locator("#cambio [aria-live='polite']");
+  await expect(fx).toContainText("Confira os números");
+  await page.getByLabel("Pontos no cartão").fill("100.000.001");
+  const sim = page.locator("#simulador [aria-live='polite']");
+  await expect(sim).toContainText("Confira os números");
+  await expect(sim).not.toContainText("∞");
 });

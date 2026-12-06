@@ -11,6 +11,7 @@ type Field = {
   min: number;
   max: number;
   step: number;
+  inputMode: "decimal" | "numeric";
 };
 
 const FIELDS = {
@@ -20,6 +21,7 @@ const FIELDS = {
     min: 200,
     max: 5000,
     step: 50,
+    inputMode: "decimal",
   },
   miles: {
     id: "f-miles",
@@ -27,6 +29,7 @@ const FIELDS = {
     min: 5000,
     max: 200000,
     step: 1000,
+    inputMode: "numeric",
   },
   taxes: {
     id: "f-tax",
@@ -34,6 +37,7 @@ const FIELDS = {
     min: 0,
     max: 900,
     step: 10,
+    inputMode: "decimal",
   },
 } satisfies Record<string, Field>;
 
@@ -111,7 +115,7 @@ export function CompensaCard() {
                   <input
                     id={f.id}
                     type="text"
-                    inputMode="numeric"
+                    inputMode={f.inputMode}
                     autoComplete="off"
                     value={raw[key]}
                     onChange={(e) => set(key, e.target.value)}
@@ -136,9 +140,9 @@ export function CompensaCard() {
             );
           })}
           <p className="border-t border-dashed border-ink/20 pt-5 text-sm leading-relaxed text-muted">
-            A conta: (preço − taxa) ÷ milhas × 1.000. Acima de R$ 24 por
-            milheiro compensa muito; de R$ 17 a R$ 24, compensa; abaixo disso,
-            pague em dinheiro.
+            A conta: (preço − taxa) ÷ milhas × 1.000. A partir de R$ 24 por
+            milheiro compensa muito; de R$ 17 até R$ 24 (sem incluir), compensa;
+            abaixo de R$ 17, pague em dinheiro.
           </p>
         </div>
 

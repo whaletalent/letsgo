@@ -59,7 +59,6 @@ test("every item of every data file has an https source and an ISO checkedAt", (
     ...getCities(),
     ...getPrograms(),
     ...getDestinations(),
-    ...getGlossary(),
     ...getPrograms().map((p) => getMilheiro(p.slug)),
   ];
   assert.ok(all.length > 0);

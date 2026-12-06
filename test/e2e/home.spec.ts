@@ -149,3 +149,16 @@ test("Compensa reads pt-BR decimals instead of mangling them", async ({
   await price.fill("1,2,3");
   await expect(live).toContainText("Confira os números");
 });
+
+test("the pipeline heading spells the agent count in words", async ({
+  page,
+}) => {
+  await page.goto("/");
+  await expect(page.locator("#bastidores h2")).toContainText(
+    "Quatro agentes escrevem.",
+  );
+  await expect(page.getByTestId("pipeline-detail")).toHaveAttribute(
+    "aria-live",
+    "polite",
+  );
+});

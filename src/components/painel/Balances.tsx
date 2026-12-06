@@ -1,11 +1,13 @@
 "use client";
 
 import { useState } from "react";
-import { INPUT, verifiedLabel } from "@/components/tools/fields";
+import { INPUT } from "@/components/tools/fields";
+import { verifiedLabel } from "@/lib/honesty";
 import {
   formatBRL,
   formatDate,
   formatMiles,
+  INT,
   parseBRNumber,
 } from "@/lib/format";
 import { updatePanel, usePanel } from "@/lib/panel-client";
@@ -21,8 +23,6 @@ export type PanelProgram = {
 
 const validBalance = (n: number) =>
   Number.isInteger(n) && n >= 0 && n <= MAX_BALANCE;
-
-const INT = new Intl.NumberFormat("pt-BR");
 
 // Estimated value of a balance at the program's milheiro (R$ per 1.000 miles).
 export const worth = (miles: number, p: Pick<PanelProgram, "valueBRL">) =>
