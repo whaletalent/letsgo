@@ -16,6 +16,10 @@ export default defineConfig({
   // Pagefind indexes the export as in the published build.
   webServer: {
     command: [
+      // `next build` type-checks `#content` through the tsconfig paths, which
+      // point at `.velite`: build it from the real content for the types only.
+      // The bundle reads the fixtures from `.velite-e2e` (next.config alias).
+      "npx velite build --strict",
       `${content} npx velite build --strict`,
       `${content} NEXT_PUBLIC_BASE_PATH= NEXT_DIST_DIR=${distDir} npx next build`,
       `npx pagefind --site ${distDir}`,
