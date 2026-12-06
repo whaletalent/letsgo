@@ -14,6 +14,7 @@
     "typecheck": "tsc --noEmit",
     "test": "tsx --test --test-reporter=spec \"test/**/*.test.ts\"",
     "e2e": "playwright test",
+    "content:check": "velite build --silent && tsx scripts/seo-check.ts",
     "data:ptax": "tsx scripts/fetch-ptax.ts",
     "data:routes": "tsx scripts/fetch-routes.ts",
     "pretest": "velite build --strict",
