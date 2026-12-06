@@ -20,7 +20,7 @@ export default function Home() {
 
   return (
     <main>
-      <Hero lisbonMiles={lisbon?.milesFrom ?? null} />
+      <Hero lisbon={lisbon ?? null} />
       <CompensaCard />
       <BudgetExplorer destinations={destinations} />
       <Pillars pillars={pillars} />

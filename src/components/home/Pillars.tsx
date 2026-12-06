@@ -9,7 +9,7 @@ export function Pillars({
   return (
     <section id="pilares" className={`${WRAP} py-[clamp(72px,9vw,140px)]`}>
       <SectionHead
-        eyebrow="Oito pilares, do zero ao avançado"
+        eyebrow={`${pillars.length} pilares, do zero ao avançado`}
         title={
           <>
             Tudo o que pesa no <em className="text-sea">preço da viagem</em>.

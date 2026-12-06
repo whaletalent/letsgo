@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import { compensa, type Verdict } from "@/lib/calc/compensa";
-import { formatBRL } from "@/lib/format";
+import { formatBRL, parseBRNumber } from "@/lib/format";
 import { SectionHead, WRAP } from "./SectionHead";
 
 type Field = {
@@ -58,12 +58,6 @@ const VERDICT_STYLE: Record<Verdict, { bg: string; text: string }> = {
   },
 };
 
-// Digits only ("52.000" -> 52000); empty stays NaN so the calc flags it.
-function parse(raw: string): number {
-  const digits = raw.replace(/\D/g, "");
-  return digits === "" ? NaN : Number(digits);
-}
-
 const GAUGE_MAX = 40;
 
 export function CompensaCard() {
@@ -76,9 +70,9 @@ export function CompensaCard() {
     setRaw((prev) => ({ ...prev, [key]: value }));
 
   const result = compensa({
-    cashPrice: parse(raw.cashPrice),
-    miles: parse(raw.miles),
-    taxes: parse(raw.taxes),
+    cashPrice: parseBRNumber(raw.cashPrice),
+    miles: parseBRNumber(raw.miles),
+    taxes: parseBRNumber(raw.taxes),
   });
   const value = result.valuePerThousand;
   const style = VERDICT_STYLE[result.verdict];
@@ -107,7 +101,7 @@ export function CompensaCard() {
         <div className="flex min-w-0 flex-[1_1_420px] flex-col gap-[30px] rounded-[32px] bg-white p-[clamp(24px,3vw,40px)]">
           {(Object.keys(FIELDS) as Key[]).map((key) => {
             const f = FIELDS[key];
-            const n = parse(raw[key]);
+            const n = parseBRNumber(raw[key]);
             return (
               <div key={key} className="flex flex-col gap-2">
                 <div className="flex items-baseline justify-between gap-4">

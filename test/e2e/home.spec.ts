@@ -135,3 +135,17 @@ test("the orbit plane animates by default", async ({ page }) => {
   await page.goto("/");
   await expect(page.locator("animateMotion")).toHaveCount(1);
 });
+
+test("Compensa reads pt-BR decimals instead of mangling them", async ({
+  page,
+}) => {
+  await page.goto("/");
+  const live = page.locator("#ferramentas [aria-live='polite']");
+  const price = page.getByLabel("Preço em dinheiro (R$)", { exact: true });
+  await price.fill("1450,50");
+  await expect(live).toContainText("R$ 25,59");
+  await price.fill("1.450,50");
+  await expect(live).toContainText("R$ 25,59");
+  await price.fill("1,2,3");
+  await expect(live).toContainText("Confira os números");
+});

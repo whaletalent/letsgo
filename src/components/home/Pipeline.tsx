@@ -14,6 +14,9 @@ type Step = {
   log: string;
 };
 
+// Named in the intro copy; the count in the heading comes from this list.
+const AGENTS = ["pauteiro", "redator", "checador", "manutenção"];
+
 const TEAL = "#4FB3A9";
 const SUN = "#F6C453";
 const CORAL = "#F2603F";
@@ -55,7 +58,7 @@ const STEPS: Step[] = [
     who: "Checador",
     what: "Confere cada número",
     detail:
-      "Outro agente, sem acesso ao rascunho do redator, abre cada fonte e comenta no pull request o que não bate.",
+      "Outro agente lê o diff do pull request, a tabela de números e os trechos das fontes. Só pode comentar e pedir mudanças, nunca edita o texto.",
     tag: "revisão",
     tagBg: CORAL,
     title: "Correções pedidas",
@@ -98,7 +101,7 @@ export function Pipeline() {
           eyebrow="Como este site é feito"
           title={
             <>
-              Quatro agentes escrevem.{" "}
+              {AGENTS.length} agentes escrevem.{" "}
               <em className="text-accent">Uma pessoa aprova.</em>
             </>
           }

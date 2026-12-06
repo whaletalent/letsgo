@@ -4,7 +4,7 @@ import { useEffect, useState } from "react";
 import { useCity } from "@/components/city/CityProvider";
 import { Chip } from "@/components/Chip";
 import { Placeholder } from "@/components/Placeholder";
-import { formatMiles } from "@/lib/format";
+import { formatDate, formatMiles } from "@/lib/format";
 import Link from "next/link";
 
 const ORBIT = "M618 300a318 170 0 1 1-636 0a318 170 0 1 1 636 0";
@@ -23,14 +23,17 @@ function usePrefersReducedMotion(): boolean {
 }
 
 export function Hero({
-  lisbonMiles,
+  lisbon,
 }: {
-  // Lisboa miles per origin IATA; estimates until verified.
-  lisbonMiles: Record<string, number> | null;
+  lisbon: {
+    milesFrom: Record<string, number>;
+    verified: boolean;
+    checkedAt: string;
+  } | null;
 }) {
   const { city, cities, setCity } = useCity();
   const reduced = usePrefersReducedMotion();
-  const miles = lisbonMiles?.[city.iata];
+  const miles = lisbon?.milesFrom[city.iata];
 
   return (
     <section
@@ -165,7 +168,9 @@ export function Hero({
                 <b className="text-ink">{formatMiles(miles)} milhas</b>
               </div>
               <div className="mono mt-1 text-[11px] uppercase text-muted">
-                estimativa
+                {lisbon?.verified
+                  ? `conferido em ${formatDate(lisbon.checkedAt)}`
+                  : "estimativa · ainda não conferida"}
               </div>
             </div>
           ) : null}

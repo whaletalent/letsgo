@@ -42,3 +42,13 @@ export function withBase(path: string): string {
   const base = process.env.NEXT_PUBLIC_BASE_PATH ?? "";
   return `${base}${path}`;
 }
+
+// Parses a pt-BR number: "." is a thousands separator (only in groups of
+// exactly 3 digits), "," the decimal mark. Ambiguous or invalid text gives NaN.
+export function parseBRNumber(text: string): number {
+  const t = text.trim();
+  const m = /^(\d{1,3}(?:\.\d{3})+|\d+)(?:,(\d+))?$/.exec(t);
+  if (!m) return NaN;
+  const n = Number(`${m[1].replace(/\./g, "")}${m[2] ? `.${m[2]}` : ""}`);
+  return Number.isFinite(n) ? n : NaN;
+}
