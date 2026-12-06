@@ -1,6 +1,6 @@
-# <Project>
+# letsGo
 
-<One sentence: what it is and who it's for.>
+A cheap-travel and airline-miles blog, written by AI agents and approved by people. A portfolio project.
 
 [![CI](https://github.com/whaletalent/letsgo/actions/workflows/ci.yml/badge.svg)](https://github.com/whaletalent/letsgo/actions/workflows/ci.yml)
 [![Deploy](https://github.com/whaletalent/letsgo/actions/workflows/deploy.yml/badge.svg)](https://github.com/whaletalent/letsgo/actions/workflows/deploy.yml)
@@ -42,7 +42,8 @@ npm run dev
 | `npm run format`       | Format with Prettier  |
 | `npm run format:check` | Check formatting (CI) |
 | `npm run typecheck`    | TypeScript, no emit   |
-| `npm test`             | Run the tests         |
+| `npm test`             | Run the unit tests    |
+| `npm run e2e`          | Playwright e2e tests  |
 
 ## License
 

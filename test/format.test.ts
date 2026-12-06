@@ -1,0 +1,57 @@
+import assert from "node:assert/strict";
+import { afterEach, test } from "node:test";
+import {
+  formatBRL,
+  formatDate,
+  formatMiles,
+  slugify,
+  withBase,
+} from "../src/lib/format";
+
+const originalBasePath = process.env.NEXT_PUBLIC_BASE_PATH;
+
+afterEach(() => {
+  if (originalBasePath === undefined) {
+    delete process.env.NEXT_PUBLIC_BASE_PATH;
+  } else {
+    process.env.NEXT_PUBLIC_BASE_PATH = originalBasePath;
+  }
+});
+
+test("slugify removes diacritics and non-alphanumerics", () => {
+  assert.equal(slugify("São Luís"), "sao-luis");
+  assert.equal(slugify("  Belém  do Pará!"), "belem-do-para");
+});
+
+test("formatBRL uses pt-BR grouping and currency with a no-break space", () => {
+  assert.equal(formatBRL(4082), "R$ 4.082,00");
+});
+
+test("formatMiles abbreviates thousands in pt-BR", () => {
+  assert.equal(formatMiles(60000), "60 mil");
+  assert.equal(formatMiles(15500), "15,5 mil");
+});
+
+test("formatDate renders a long pt-BR date in UTC", () => {
+  assert.equal(formatDate("2026-12-06"), "6 de dezembro de 2026");
+});
+
+test("withBase prefixes internal paths with NEXT_PUBLIC_BASE_PATH", () => {
+  process.env.NEXT_PUBLIC_BASE_PATH = "/letsgo";
+  assert.equal(withBase("/blog/"), "/letsgo/blog/");
+});
+
+test("withBase leaves paths unchanged when the base path is unset or empty", () => {
+  delete process.env.NEXT_PUBLIC_BASE_PATH;
+  assert.equal(withBase("/blog/"), "/blog/");
+  process.env.NEXT_PUBLIC_BASE_PATH = "";
+  assert.equal(withBase("/blog/"), "/blog/");
+});
+
+test("withBase passes absolute URLs, mailto links and anchors through untouched", () => {
+  process.env.NEXT_PUBLIC_BASE_PATH = "/letsgo";
+  assert.equal(withBase("https://x.com"), "https://x.com");
+  assert.equal(withBase("http://x.com/a"), "http://x.com/a");
+  assert.equal(withBase("mailto:oi@x.com"), "mailto:oi@x.com");
+  assert.equal(withBase("#faq"), "#faq");
+});

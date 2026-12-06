@@ -3,3 +3,6 @@ build
 coverage
 package-lock.json
 docs/
+.next-e2e
+playwright-report
+test-results

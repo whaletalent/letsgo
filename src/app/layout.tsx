@@ -1,10 +1,38 @@
 import type { Metadata } from "next";
+import {
+  Inter_Tight,
+  Instrument_Serif,
+  JetBrains_Mono,
+} from "next/font/google";
+import { Footer } from "@/components/Footer";
+import { Nav } from "@/components/Nav";
+import { siteUrl } from "@/lib/site";
 import "./globals.css";
 
+const interTight = Inter_Tight({
+  subsets: ["latin"],
+  weight: ["400", "500", "600"],
+  variable: "--font-inter-tight",
+});
+const instrumentSerif = Instrument_Serif({
+  subsets: ["latin"],
+  weight: "400",
+  style: ["normal", "italic"],
+  variable: "--font-instrument-serif",
+});
+const jetbrainsMono = JetBrains_Mono({
+  subsets: ["latin"],
+  weight: ["400", "500"],
+  variable: "--font-jetbrains-mono",
+});
+
 export const metadata: Metadata = {
-  title: "letsGo",
+  title: { default: "letsGo", template: "%s · letsGo" },
   description:
     "Blog de viagem barata e milhas, escrito por agentes de IA e aprovado por gente.",
+  alternates: {
+    types: { "application/rss+xml": siteUrl("/rss.xml") },
+  },
 };
 
 export default function RootLayout({
@@ -13,8 +41,15 @@ export default function RootLayout({
   children: React.ReactNode;
 }) {
   return (
-    <html lang="pt-BR">
-      <body>{children}</body>
+    <html
+      lang="pt-BR"
+      className={`${interTight.variable} ${instrumentSerif.variable} ${jetbrainsMono.variable}`}
+    >
+      <body>
+        <Nav />
+        {children}
+        <Footer />
+      </body>
     </html>
   );
 }
