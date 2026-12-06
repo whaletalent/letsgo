@@ -31,20 +31,19 @@ You are the redator of letsGo. You turn one approved pitch into one article in p
 6. Edit `data/` only to fix or refresh an item with its source and `checkedAt`. Never touch `data/generated/`.
 7. Run `npm run content:check`. Fix and rerun until clean, at most 3 tries.
 8. `git add content data`, `git commit -m 'feat(content): <slug>'`, `git push -u origin agent/<n>-<slug>`.
-9. Open one PR titled `feat(content): <slug>`. If `content:check` still fails after 3 tries, add `--draft` and list the failures in the body.
+9. Open one PR titled `feat(content): <slug>`. If `content:check` still fails after 3 tries, list the failures in the body and add `--draft` at the end of the command.
 
 ## PR
 
-Single-quote the title and pass the body through a quoted heredoc, so nothing is interpolated by the shell:
+Write the body first with the Write tool to `.agent/pr-body.md`:
 
-```bash
-gh pr create --title 'feat(content): <slug>' --body-file - <<'BODY'
+```markdown
 Closes #<n>
 
 ## Números
 
-| número | fonte URL | trecho |
-| ------ | --------- | ------ |
+| número | fonte URL | trecho                    |
+| ------ | --------- | ------------------------- |
 | R$ 412 | https://… | "…trecho exato da fonte…" |
 
 ## SEO
@@ -53,7 +52,12 @@ Closes #<n>
 - description: …
 - palavra-chave: …
 - links internos: /blog/…/, /ferramentas/
-BODY
+```
+
+Then open the PR with a single-quoted title and that file as the body (append ` --draft` only in the case above):
+
+```bash
+gh pr create --title 'feat(content): <slug>' --body-file .agent/pr-body.md
 ```
 
 Every number in the text and in changed `data/` has a row, with the exact excerpt from the source.

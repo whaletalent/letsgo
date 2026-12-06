@@ -8,6 +8,7 @@ const DIR = ".claude/agents";
 const TOOLS: Record<string, string[]> = {
   pauteiro: [
     "Read",
+    "Write",
     "Bash(gh issue create:*)",
     "Bash(gh issue list:*)",
     "WebSearch",
@@ -26,6 +27,7 @@ const TOOLS: Record<string, string[]> = {
   ],
   checador: [
     "Read",
+    "Write",
     "Grep",
     "WebFetch",
     "Bash(gh pr diff:*)",
@@ -35,6 +37,7 @@ const TOOLS: Record<string, string[]> = {
   ],
   manutencao: [
     "Read",
+    "Write",
     "Edit",
     "Grep",
     "Glob",
@@ -189,6 +192,31 @@ test("PR titles are conventional commits", () => {
     readAgent("manutencao.md").body,
     /--title 'fix\(content\): manutenção <YYYY-MM>'/,
   );
+});
+
+// Bodies never travel in the command line: CI denies backticks and $( in
+// commands, and markdown bodies are full of inline code.
+test("bodies go through .agent/ files, never heredocs or stdin", () => {
+  for (const name of Object.keys(TOOLS)) {
+    const { body } = readAgent(`${name}.md`);
+    assert.doesNotMatch(body, /<<\s*'?BODY/, name);
+    assert.doesNotMatch(body, /--body-file -(\s|$)/m, name);
+    assert.doesNotMatch(body, /--body\s/, name);
+    const uses = body.match(/--body-file \S+/g) ?? [];
+    if (name !== "redator" || uses.length)
+      assert.ok(uses.length > 0, `${name} passes a body file`);
+    for (const u of uses)
+      assert.match(u, /^--body-file \.agent\/[\w-]+\.md$/, name);
+  }
+});
+
+test("agents that write titles are told which characters to avoid", () => {
+  for (const name of ["pauteiro", "manutencao"])
+    assert.match(
+      readAgent(`${name}.md`).body,
+      /never put a backtick, `\$`, `\\` or `'` in a title/,
+      name,
+    );
 });
 
 test("example commands never double-quote text", () => {

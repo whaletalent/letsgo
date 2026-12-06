@@ -127,8 +127,10 @@ jobs:
       # The session runs as the redator agent (--agent), so --max-turns bounds all
       # of its work. --permission-mode default denies anything not allowed below
       # (the action's default, auto mode, would let a safety review pass other
-      # calls). Reads stay in the workspace; the deny rules are .claude/settings.json
-      # plus CI-only rules against reading credentials.
+      # calls). Reads stay in the workspace; writes outside content/ and data/ go
+      # only to .agent/, where bodies are written before gh sends them. The deny
+      # rules are .claude/settings.json plus CI-only rules against reading
+      # credentials.
       - name: Run the agent
         id: claude
         if: steps.next.outputs.number != ''
@@ -158,8 +160,10 @@ jobs:
             --allowedTools 'Read(./**)'
             --allowedTools 'Write(./content/**)'
             --allowedTools 'Write(./data/**)'
+            --allowedTools 'Write(./.agent/**)'
             --allowedTools 'Edit(./content/**)'
             --allowedTools 'Edit(./data/**)'
+            --allowedTools 'Edit(./.agent/**)'
             --allowedTools 'WebFetch'
             --allowedTools 'Bash(git checkout -b agent/*)'
             --allowedTools 'Bash(git switch -c agent/*)'
@@ -171,7 +175,7 @@ jobs:
             --allowedTools 'Bash(git diff --name-only*)'
             --allowedTools 'Bash(git log --oneline*)'
             --allowedTools 'Bash(git push -u origin agent/*)'
-            --allowedTools 'Bash(gh pr create:*)'
+            --allowedTools 'Bash(gh pr create --title * --body-file .agent/*)'
             --allowedTools 'Bash(gh issue edit ${{ steps.next.outputs.number }} --add-label em-redacao)'
             --allowedTools 'Bash(gh issue edit ${{ steps.next.outputs.number }} --remove-label em-redacao)'
             --allowedTools 'Bash(npm run content:check:*)'
@@ -237,6 +241,8 @@ jobs:
             --disallowedTools 'Bash(*/proc/*)'
             --disallowedTools 'Bash(*/sys/*)'
             --disallowedTools 'Bash(*/_temp/*)'
+            --disallowedTools 'Bash(*../*)'
+            --disallowedTools 'Bash(*\\*)'
             --disallowedTools 'Bash(env*)'
             --disallowedTools 'Bash(printenv*)'
             --disallowedTools 'Bash(set)'

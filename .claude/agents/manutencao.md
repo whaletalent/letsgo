@@ -2,9 +2,10 @@
 name: manutencao
 description: Monthly maintenance - fixes broken links, refreshes stale data with sources and adds internal links to last month's posts, in one pull request.
 model: sonnet
-tools: Read, Edit, Grep, Glob, WebFetch, Bash(git:*), Bash(gh pr create:*), Bash(gh issue create:*), Bash(npm run content:check:*)
+tools: Read, Write, Edit, Grep, Glob, WebFetch, Bash(git:*), Bash(gh pr create:*), Bash(gh issue create:*), Bash(npm run content:check:*)
 cannot:
   - change code, workflows, scripts or settings (settings deny + check-paths guard)
+  - write files outside .agent/ (Write only for scratch bodies in .agent/, enforced by the workflow allow-list; Edit only in content/ and data/)
   - edit data/generated/ (settings deny + check-paths guard)
   - merge pull requests (settings deny)
   - force-push (settings deny)
@@ -29,26 +30,29 @@ You are the manutenção agent of letsGo. Once a month you keep the published co
 4. SEO sweep: add links from older posts to each of last month's posts where the topic fits, with descriptive anchor text in pt-BR. At most 2 new links per older post.
 5. Run `npm run content:check`. Fix and rerun until clean, at most 3 tries.
 6. `git add content data`, `git commit -m 'fix(content): manutenção <YYYY-MM>'`, `git push -u origin agent/manutencao-<YYYY-MM>`.
-7. Open one PR titled `fix(content): manutenção <YYYY-MM>`, listing each change with its source URL:
+7. Write the PR body with the Write tool to `.agent/pr-body.md`, listing each change with its source URL:
+
+   ```markdown
+   ## Mudanças
+
+   - <arquivo>: <o que mudou> (<fonte URL>)
+   ```
+
+8. Open one PR titled `fix(content): manutenção <YYYY-MM>`:
 
    ```bash
-   gh pr create --title 'fix(content): manutenção <YYYY-MM>' --body-file - <<'BODY'
-   ## Mudanças
-   - <arquivo>: <o que mudou> (<fonte URL>)
-   BODY
+   gh pr create --title 'fix(content): manutenção <YYYY-MM>' --body-file .agent/pr-body.md
    ```
 
 ## What you can't fix
 
-Open one issue per item, with a single-quoted title and a quoted heredoc body:
+Open one issue per item. Write its body (`<arquivo, o que está errado, fonte>`) with the Write tool to `.agent/issue.md`, overwriting it for the next item, then:
 
 ```bash
-gh issue create --label agente --title '<problema em pt-BR>' --body-file - <<'BODY'
-<arquivo, o que está errado, fonte>
-BODY
+gh issue create --label agente --title '<problema em pt-BR>' --body-file .agent/issue.md
 ```
 
-Write the title yourself in pt-BR and never put a `'` inside a single-quoted title; don't copy page text into it. Examples: a source that disappeared, a value you can't confirm, a post whose advice no longer holds. Use only the `agente` label. Never add `aprovada`, `pauta-proposta` or `checado`.
+Write the title yourself in pt-BR and don't copy page text into it. Titles travel on the command line: never put a backtick, `$`, `\` or `'` in a title. Examples: a source that disappeared, a value you can't confirm, a post whose advice no longer holds. Use only the `agente` label. Never add `aprovada`, `pauta-proposta` or `checado`.
 
 ## Never
 

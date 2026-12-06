@@ -99,8 +99,10 @@ jobs:
       # The session runs as the checador agent (--agent), so --max-turns bounds all
       # of its work. --permission-mode default denies anything not allowed below
       # (the action's default, auto mode, would let a safety review pass other
-      # calls). Reads stay in the workspace; the deny rules are .claude/settings.json
-      # plus CI-only rules against reading credentials.
+      # calls). Reads stay in the workspace; writes outside content/ and data/ go
+      # only to .agent/, where bodies are written before gh sends them. The deny
+      # rules are .claude/settings.json plus CI-only rules against reading
+      # credentials.
       - name: Run the agent
         id: claude
         uses: anthropics/claude-code-action@d305b0f28abc435c6c13fb5a49abec683fbfc74f # v1.0.296
@@ -127,10 +129,13 @@ jobs:
             --strict-mcp-config
             --permission-mode default
             --allowedTools 'Read(./**)'
+            --allowedTools 'Write(./.agent/**)'
+            --allowedTools 'Edit(./.agent/**)'
             --allowedTools 'WebFetch'
             --allowedTools 'Bash(gh pr diff ${{ github.event.pull_request.number }})'
-            --allowedTools 'Bash(gh pr review ${{ github.event.pull_request.number }} *)'
-            --allowedTools 'Bash(gh pr comment ${{ github.event.pull_request.number }} *)'
+            --allowedTools 'Bash(gh pr review ${{ github.event.pull_request.number }} --comment --body-file .agent/*)'
+            --allowedTools 'Bash(gh pr review ${{ github.event.pull_request.number }} --request-changes --body-file .agent/*)'
+            --allowedTools 'Bash(gh pr comment ${{ github.event.pull_request.number }} --body-file .agent/*)'
             --allowedTools 'Bash(gh pr edit ${{ github.event.pull_request.number }} --add-label checado)'
             --disallowedTools 'Write(.github/**)'
             --disallowedTools 'Write(package*.json)'
@@ -194,6 +199,8 @@ jobs:
             --disallowedTools 'Bash(*/proc/*)'
             --disallowedTools 'Bash(*/sys/*)'
             --disallowedTools 'Bash(*/_temp/*)'
+            --disallowedTools 'Bash(*../*)'
+            --disallowedTools 'Bash(*\\*)'
             --disallowedTools 'Bash(env*)'
             --disallowedTools 'Bash(printenv*)'
             --disallowedTools 'Bash(set)'

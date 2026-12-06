@@ -53,7 +53,9 @@ const AGENTS = {
     maxTurns: 15,
     allowed: [
       "Read(./**)",
-      "Bash(gh issue create:*)",
+      "Write(./.agent/**)",
+      "Edit(./.agent/**)",
+      "Bash(gh issue create --label pauta-proposta --label agente --title * --body-file .agent/*)",
       "Bash(gh issue list:*)",
       "WebSearch",
     ],
@@ -64,11 +66,13 @@ const AGENTS = {
       "Read(./**)",
       "Write(./content/**)",
       "Write(./data/**)",
+      "Write(./.agent/**)",
       "Edit(./content/**)",
       "Edit(./data/**)",
+      "Edit(./.agent/**)",
       "WebFetch",
       ...NARROW_GIT,
-      "Bash(gh pr create:*)",
+      "Bash(gh pr create --title * --body-file .agent/*)",
       `Bash(gh issue edit ${ISSUE} --add-label em-redacao)`,
       `Bash(gh issue edit ${ISSUE} --remove-label em-redacao)`,
       "Bash(npm run content:check:*)",
@@ -78,10 +82,13 @@ const AGENTS = {
     maxTurns: 20,
     allowed: [
       "Read(./**)",
+      "Write(./.agent/**)",
+      "Edit(./.agent/**)",
       "WebFetch",
       `Bash(gh pr diff ${PR})`,
-      `Bash(gh pr review ${PR} *)`,
-      `Bash(gh pr comment ${PR} *)`,
+      `Bash(gh pr review ${PR} --comment --body-file .agent/*)`,
+      `Bash(gh pr review ${PR} --request-changes --body-file .agent/*)`,
+      `Bash(gh pr comment ${PR} --body-file .agent/*)`,
       `Bash(gh pr edit ${PR} --add-label checado)`,
     ],
   },
@@ -89,12 +96,14 @@ const AGENTS = {
     maxTurns: 20,
     allowed: [
       "Read(./**)",
+      "Write(./.agent/**)",
       "Edit(./content/**)",
       "Edit(./data/**)",
+      "Edit(./.agent/**)",
       "WebFetch",
       ...NARROW_GIT,
-      "Bash(gh pr create:*)",
-      "Bash(gh issue create:*)",
+      "Bash(gh pr create --title * --body-file .agent/*)",
+      "Bash(gh issue create --label agente --title * --body-file .agent/*)",
       "Bash(npm run content:check:*)",
     ],
   },
@@ -116,6 +125,10 @@ const CI_ONLY_DENY = [
   "Bash(*/proc/*)",
   "Bash(*/sys/*)",
   "Bash(*/_temp/*)",
+  // Shell unescaping (`/pr\oc`, `.agent/../..`) would sidestep the path
+  // denies. In a rule, `\\` is a literal backslash (`\*` a literal star).
+  "Bash(*../*)",
+  "Bash(*\\\\*)",
   "Bash(env*)",
   "Bash(printenv*)",
   "Bash(set)",
@@ -463,3 +476,91 @@ test("usage-summary imports only node builtins, so a copy runs alone", () => {
   const src = readFileSync("scripts/usage-summary.ts", "utf8");
   for (const m of src.matchAll(/from "([^"]+)"/g)) assert.match(m[1], /^node:/);
 });
+
+// Claude Code's Bash rule matching, as documented (permissions.md) and as the
+// CLI implements it: `*` is any text, `\*` a literal star, `\\` a literal
+// backslash; a trailing ` *` or `:*` also matches the bare command.
+function matches(rule: string, command: string): boolean {
+  const m = rule.match(/^Bash\((.*)\)$/s);
+  if (!m) return false;
+  let content = m[1];
+  if (content.endsWith(":*")) content = `${content.slice(0, -2)} *`;
+  let re = "";
+  for (let i = 0; i < content.length; i++) {
+    const c = content[i];
+    const next = content[i + 1];
+    if (c === "\\" && (next === "*" || next === "\\")) {
+      re += `\\${next}`;
+      i++;
+    } else if (c === "*") re += ".*";
+    else re += c.replace(/[.+?^${}()|[\]\\'"/]/g, "\\$&");
+  }
+  if (new RegExp(`^${re}$`, "s").test(command)) return true;
+  const stars = (content.match(/(?<!\\)\*/g) ?? []).length;
+  return (
+    stars === 1 && content.endsWith(" *") && command === content.slice(0, -2)
+  );
+}
+
+test("rule matcher follows the documented examples", () => {
+  assert.ok(matches("Bash(ls *)", "ls"));
+  assert.ok(matches("Bash(ls *)", "ls -la"));
+  assert.ok(!matches("Bash(ls *)", "lsof"));
+  assert.ok(matches("Bash(ls:*)", "ls"));
+  assert.ok(matches("Bash(* --version)", "node --version"));
+  assert.ok(!matches("Bash(* --help *)", "npm --help"));
+  assert.ok(matches("Bash(*\\\\*)", "cat /pr\\oc/self/environ"));
+  assert.ok(!matches("Bash(*\\\\*)", "cat /proc/self/environ"));
+  assert.ok(matches("Bash(*../*)", "gh pr create --body-file .agent/../x"));
+});
+
+const PLACEHOLDERS: Record<string, string> = {
+  "<n>": "12",
+  "<slug>": "como-juntar-milhas-sem-viajar",
+  "<YYYY-MM>": "2026-12",
+  "<pergunta curta em pt-BR>": "Vale a pena juntar milhas sem viajar?",
+  "<problema em pt-BR>": "Fonte da tabela de resgate saiu do ar",
+};
+
+// Every gh, git and npm command an agent file documents, with sample values.
+function documentedCommands(name: string): string[] {
+  const md = readFileSync(`.claude/agents/${name}.md`, "utf8");
+  const found: string[] = [];
+  for (const block of md.matchAll(/```bash\n([\s\S]*?)```/g))
+    for (const line of block[1].split("\n")) found.push(line.trim());
+  for (const span of md.matchAll(/`([^`\n]+)`/g)) found.push(span[1]);
+  const cmds = found
+    .filter((c) => /^(gh|git|npm run) /.test(c))
+    // The one negative example ("Never use `gh pr review --approve`").
+    .filter((c) => !c.includes("--approve"))
+    .map((c) =>
+      Object.entries(PLACEHOLDERS).reduce((t, [k, v]) => t.split(k).join(v), c),
+    );
+  if (name === "redator")
+    cmds.push(
+      ...cmds
+        .filter((c) => c.startsWith("gh pr create"))
+        .map((c) => `${c} --draft`),
+    );
+  return [...new Set(cmds)];
+}
+
+for (const name of Object.keys(AGENTS)) {
+  test(`${name}: every documented command is allowed and hits no deny`, () => {
+    const args = argv(String(claudeStep(load(name)).with?.claude_args));
+    const sub = (r: string) => r.split(ISSUE).join("12").split(PR).join("12");
+    const allow = list(flag(args, "--allowedTools")).map(sub);
+    const deny = list(flag(args, "--disallowedTools"));
+    const cmds = documentedCommands(name);
+    assert.ok(cmds.length > 0);
+    for (const cmd of cmds) {
+      assert.doesNotMatch(cmd, /<[^>]+>/, `unfilled placeholder in ${cmd}`);
+      assert.ok(
+        allow.some((r) => matches(r, cmd)),
+        `${name}: not allowed: ${cmd}`,
+      );
+      const hit = deny.filter((r) => matches(r, cmd));
+      assert.deepEqual(hit, [], `${name}: ${cmd} hits ${hit.join(", ")}`);
+    }
+  });
+}
