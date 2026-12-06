@@ -1,0 +1,27 @@
+{
+  "$schema": "https://json.schemastore.org/claude-code-settings.json",
+  "permissions": {
+    "deny": [
+      "Write(.github/**)",
+      "Write(package*.json)",
+      "Write(src/**)",
+      "Write(scripts/**)",
+      "Write(data/generated/**)",
+      "Edit(/.claude/**)",
+      "Edit(/.github/**)",
+      "Edit(/scripts/**)",
+      "Edit(/src/**)",
+      "Edit(/package*.json)",
+      "Edit(/data/generated/**)",
+      "Edit(/velite.config.ts)",
+      "Edit(/next.config.ts)",
+      "Bash(gh pr merge:*)",
+      "Bash(git push --force:*)",
+      "Bash(git push --force*)",
+      "Bash(git push -f*)",
+      "Bash(gh api:*)",
+      "Bash(curl:*)",
+      "Bash(wget:*)"
+    ]
+  }
+}
