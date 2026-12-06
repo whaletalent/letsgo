@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { MDXContent } from "@/components/mdx/MDXContent";
-import { headingId, Summary } from "@/components/mdx/components";
+import { Summary, tocItems } from "@/components/mdx/components";
 import { Placeholder } from "@/components/Placeholder";
 import { PostCard } from "@/components/PostCard";
 import { ProcessCard } from "@/components/post/ProcessCard";
@@ -51,10 +51,7 @@ export default async function PostPage({ params }: Props) {
 
   const pillarName = nameOfPillar(post.pillar);
   const format = formatName(post.format);
-  const toc = post.toc.map((t) => ({
-    id: headingId(t.title),
-    title: t.title,
-  }));
+  const toc = tocItems(post.toc);
   const related = getPosts()
     .filter((p) => p.slug !== post.slug)
     .slice(0, 3);
