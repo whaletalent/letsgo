@@ -1,4 +1,4 @@
-import { expect, test, type Page } from "@playwright/test";
+import { expect, test, type Locator, type Page } from "@playwright/test";
 
 const links = [
   "Blog",
@@ -22,6 +22,15 @@ test.describe("desktop", () => {
       nav.getByRole("link", { name: "Seguir por RSS" }),
     ).toHaveAttribute("href", "/saindo-de/belem/#rss");
     await expect(page.getByRole("button", { name: /menu/i })).toBeHidden();
+    const color = (loc: Locator) =>
+      loc.evaluate((el) => getComputedStyle(el).color);
+    // Utilities must beat the base link colour (paper text on ink backgrounds).
+    expect(await color(nav.getByRole("link", { name: "Seguir por RSS" }))).toBe(
+      "rgb(245, 242, 236)",
+    );
+    expect(
+      await color(page.locator("footer").getByRole("link", { name: "Blog" })),
+    ).toBe("rgb(245, 242, 236)");
     await expect(page.locator("footer")).toContainText("projeto de portfólio");
     await expect(
       page

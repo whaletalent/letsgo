@@ -33,13 +33,16 @@ body {
   color: var(--color-ink);
 }
 
-a {
-  color: var(--color-ink);
-  text-decoration: none;
-}
+/* Layered so Tailwind utilities (text-paper, ...) win over the base colour. */
+@layer base {
+  a {
+    color: var(--color-ink);
+    text-decoration: none;
+  }
 
-a:hover {
-  color: var(--color-sea);
+  a:hover {
+    color: var(--color-sea);
+  }
 }
 
 .serif {

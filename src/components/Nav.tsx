@@ -119,7 +119,8 @@ export function Nav() {
           </svg>
         </button>
       </nav>
-      <div
+      <nav
+        aria-label="Menu móvel"
         id={panelId}
         hidden={!open}
         className="pop glass mob mt-2 flex flex-col rounded-[28px] border border-ink/10 p-3 text-xl"
@@ -141,7 +142,7 @@ export function Nav() {
         >
           Seguir por RSS
         </Link>
-      </div>
+      </nav>
     </div>
   );
 }

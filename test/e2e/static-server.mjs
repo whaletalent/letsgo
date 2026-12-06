@@ -30,4 +30,4 @@ createServer(async (req, res) => {
   } catch {
     res.writeHead(404).end("not found");
   }
-}).listen(port, () => console.log(`serving ${root} on ${port}`));
+}).listen(port, "127.0.0.1", () => console.log(`serving ${root} on ${port}`));
