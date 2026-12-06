@@ -31,3 +31,8 @@ npm-debug.log*
 out/
 next-env.d.ts
 .velite/
+
+# playwright
+playwright-report/
+test-results/
+.next-e2e/

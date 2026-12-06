@@ -1,1 +1,197 @@
 @import "tailwindcss";
+
+@theme inline {
+  --color-paper: #f5f2ec;
+  --color-ink: #10201f;
+  --color-accent: #f2603f;
+  --color-sea: #0f6e6a;
+  --color-mint: #dcede8;
+  --color-sun: #f6c453;
+  --color-teal: #4fb3a9;
+  --color-sand: #e9e4db;
+  --color-muted: #4d5957;
+  --font-sans: var(--font-inter-tight), system-ui, sans-serif;
+  --font-serif: var(--font-instrument-serif), Georgia, serif;
+  --font-mono: var(--font-jetbrains-mono), ui-monospace, monospace;
+  --ease-out-expo: cubic-bezier(0.23, 1, 0.32, 1);
+}
+
+html {
+  scroll-behavior: smooth;
+}
+
+body {
+  margin: 0;
+  background: var(--color-paper);
+  color: var(--color-ink);
+  font-family: var(--font-sans);
+  -webkit-font-smoothing: antialiased;
+}
+
+::selection {
+  background: var(--color-accent);
+  color: var(--color-ink);
+}
+
+a {
+  color: var(--color-ink);
+  text-decoration: none;
+}
+
+a:hover {
+  color: var(--color-sea);
+}
+
+.serif {
+  font-family: var(--font-serif);
+  font-weight: 400;
+  letter-spacing: -0.02em;
+}
+
+.mono {
+  font-family: var(--font-mono);
+  letter-spacing: 0.02em;
+}
+
+/* Image stand-in: striped mint box with a pill label. */
+.ph {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+  background-color: #e2ece8;
+  background-image: repeating-linear-gradient(
+    135deg,
+    rgba(15, 110, 106, 0.08) 0 1px,
+    transparent 1px 13px
+  );
+  color: #365551;
+}
+
+.ph-in {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 12px;
+  border-radius: 999px;
+  background: rgba(245, 242, 236, 0.8);
+  font: 500 11px/1 var(--font-mono);
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  transition: transform 600ms var(--ease-out-expo);
+}
+
+.btn {
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+  transition:
+    transform 160ms var(--ease-out-expo),
+    background-color 200ms ease,
+    box-shadow 240ms ease,
+    color 200ms ease;
+}
+
+.btn:active {
+  transform: scale(0.97);
+}
+
+.chip {
+  cursor: pointer;
+  transition:
+    background-color 200ms ease,
+    color 200ms ease,
+    border-color 200ms ease,
+    transform 160ms var(--ease-out-expo);
+}
+
+.chip:active {
+  transform: scale(0.95);
+}
+
+/* Draw-underline: wrap link text in `.u` inside an `.lnk`. */
+.u {
+  background: linear-gradient(currentColor, currentColor) 0 100% / 0 1px
+    no-repeat;
+  transition: background-size 320ms var(--ease-out-expo);
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .btn:hover {
+    box-shadow: 0 10px 24px -10px rgba(16, 32, 31, 0.45);
+  }
+  .chip:hover {
+    border-color: var(--color-ink);
+  }
+  .lnk:hover .u {
+    background-size: 100% 1px;
+  }
+}
+
+@keyframes rise {
+  from {
+    opacity: 0;
+    transform: translateY(28px);
+    filter: blur(8px);
+  }
+}
+
+.rise {
+  animation: rise 1000ms var(--ease-out-expo) both;
+}
+
+@keyframes pop {
+  from {
+    opacity: 0;
+    transform: scale(0.96) translateY(-4px);
+  }
+}
+
+.pop {
+  animation: pop 200ms var(--ease-out-expo) both;
+  transform-origin: top;
+}
+
+:focus-visible {
+  outline: 2px solid var(--color-sea);
+  outline-offset: 3px;
+}
+
+[hidden] {
+  display: none !important;
+}
+
+@media (max-width: 900px) {
+  .desk {
+    display: none !important;
+  }
+}
+
+@media (min-width: 901px) {
+  .mob {
+    display: none !important;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation: none !important;
+    transition-duration: 1ms !important;
+    scroll-behavior: auto !important;
+  }
+}
+
+@media (prefers-reduced-transparency: reduce) {
+  .glass {
+    background: var(--color-paper) !important;
+    backdrop-filter: none !important;
+  }
+}
+
+.glass {
+  background: rgba(245, 242, 236, 0.72);
+  backdrop-filter: blur(20px) saturate(180%);
+  -webkit-backdrop-filter: blur(20px) saturate(180%);
+}
