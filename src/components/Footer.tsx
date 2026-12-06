@@ -1,8 +1,9 @@
 import Link from "next/link";
+import { withBase } from "@/lib/format";
+import { REPO_URL } from "@/lib/site";
 
-const REPO = "https://github.com/whaletalent/letsgo";
-
-type FooterLink = { label: string; href: string; external?: boolean };
+// `file` links point at files (feeds) or other sites: plain <a>, href as is.
+type FooterLink = { label: string; href: string; file?: boolean };
 
 const columns: { title: string; links: FooterLink[] }[] = [
   {
@@ -18,16 +19,16 @@ const columns: { title: string; links: FooterLink[] }[] = [
     title: "FERRAMENTAS",
     links: [
       { label: "Todas as ferramentas", href: "/ferramentas/" },
-      { label: "Feeds RSS", href: "/saindo-de/belem/#rss" },
+      { label: "Feeds RSS", href: withBase("/rss.xml"), file: true },
     ],
   },
   {
     title: "O PROJETO",
     links: [
       { label: "Como o site é feito", href: "/bastidores/" },
-      { label: "Código aberto", href: REPO, external: true },
+      { label: "Código aberto", href: REPO_URL, file: true },
       { label: "Sobre", href: "/sobre/" },
-      { label: "Sugerir uma pauta", href: "/sobre/" },
+      { label: "Sugerir uma pauta", href: "/sobre/#relato" },
     ],
   },
 ];
@@ -50,7 +51,7 @@ export function Footer() {
                 {col.links.map((l) => {
                   const inner = <span className="u">{l.label}</span>;
                   const cls = "lnk py-2 text-paper hover:text-paper";
-                  return l.external ? (
+                  return l.file ? (
                     <a key={l.label} href={l.href} className={cls}>
                       {inner}
                     </a>

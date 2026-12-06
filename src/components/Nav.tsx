@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { useEffect, useId, useRef, useState } from "react";
+import { withBase } from "@/lib/format";
 
 const links = [
   { href: "/blog/", label: "Blog" },
@@ -19,7 +20,9 @@ const mobileLinks = [
   { href: "/sobre/", label: "Sobre" },
 ];
 
-const RSS_HREF = "/saindo-de/belem/#rss";
+// The main feed until plan 2 adds the per-city feed page. A plain <a>: the
+// feed is a file, not a page, so it gets the base path from `withBase`.
+const RSS_HREF = withBase("/rss.xml");
 
 export function Nav() {
   const [open, setOpen] = useState(false);
@@ -78,7 +81,7 @@ export function Nav() {
           ))}
         </div>
         <div className="flex-1" />
-        <Link
+        <a
           href={RSS_HREF}
           className="btn desk flex h-11 items-center gap-2 rounded-full bg-ink px-5 text-sm font-semibold text-paper hover:text-paper"
         >
@@ -95,7 +98,7 @@ export function Nav() {
             <path d="M5 19h.01M5 12a7 7 0 0 1 7 7M5 5a14 14 0 0 1 14 14" />
           </svg>
           Seguir por RSS
-        </Link>
+        </a>
         <button
           ref={buttonRef}
           type="button"
@@ -135,13 +138,13 @@ export function Nav() {
             {l.label}
           </Link>
         ))}
-        <Link
+        <a
           href={RSS_HREF}
           className="px-3 py-3.5"
           onClick={() => setOpen(false)}
         >
           Seguir por RSS
-        </Link>
+        </a>
       </nav>
     </div>
   );
