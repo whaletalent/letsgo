@@ -48,6 +48,19 @@ test("compensa: threshold boundaries are inclusive (24 and 17)", () => {
   );
 });
 
+test("compensa: verdict uses the value rounded to 2 decimals (pinned ruling)", () => {
+  // raw 23.996 shows as 24 and gets the top verdict
+  assert.deepEqual(compensa({ cashPrice: 2399.6, miles: 100000, taxes: 0 }), {
+    valuePerThousand: 24,
+    verdict: "Compensa muito",
+  });
+  // raw 16.996 shows as 17 and gets the middle verdict
+  assert.deepEqual(compensa({ cashPrice: 1699.6, miles: 100000, taxes: 0 }), {
+    valuePerThousand: 17,
+    verdict: "Compensa",
+  });
+});
+
 test("compensa: zero or negative miles are invalid", () => {
   assert.deepEqual(compensa({ cashPrice: 300, miles: 0, taxes: 50 }), {
     valuePerThousand: null,
@@ -115,20 +128,39 @@ test("transfer: applies ratio and bonus, then value per milheiro", () => {
   );
 });
 
-test("transfer: miles are floored, value rounded to 2 decimals", () => {
-  // 1000 * 1.5 * 1.0 = 1500 miles; 1500 / 1000 * 17.33 = 25.995 -> 26
-  const r = transfer({
-    points: 1000,
-    ratio: 1.5,
-    bonusPct: 0,
-    milheiroBRL: 17.33,
-  });
-  assert.equal(r.miles, 1500);
-  assert.equal(r.valueBRL, Math.round((1500 / 1000) * 17.33 * 100) / 100);
-  // 333 * 1 * 1.0 = 333 (floor keeps integer miles)
+test("transfer: bonus floor is exact (100 * 1.13 is 112.999... in floats)", () => {
   assert.equal(
-    transfer({ points: 333.9, ratio: 1, bonusPct: 0, milheiroBRL: 10 }).miles,
-    333,
+    transfer({ points: 100, ratio: 1, bonusPct: 13, milheiroBRL: 10 }).miles,
+    113,
+  );
+  assert.equal(
+    transfer({ points: 10000, ratio: 1, bonusPct: 15, milheiroBRL: 10 }).miles,
+    11500,
+  );
+  assert.equal(
+    transfer({ points: 20000, ratio: 1, bonusPct: 90, milheiroBRL: 10 }).miles,
+    38000,
+  );
+});
+
+test("transfer: non-integer ratio floors exactly", () => {
+  // 125 * 0.8 = 100 points-equivalent; 100 * 1.13 = 113 miles
+  assert.equal(
+    transfer({ points: 125, ratio: 0.8, bonusPct: 13, milheiroBRL: 10 }).miles,
+    113,
+  );
+});
+
+test("transfer: miles are floored and value rounds half-up to 2 decimals", () => {
+  // 1500 miles * 17.33 / 1000 = 25.995 -> 26.00 (half-up)
+  assert.deepEqual(
+    transfer({ points: 1000, ratio: 1.5, bonusPct: 0, milheiroBRL: 17.33 }),
+    { miles: 1500, valueBRL: 26 },
+  );
+  // 333.9 points -> 333 miles (floor); 333 / 1000 * 10 = 3.33
+  assert.deepEqual(
+    transfer({ points: 333.9, ratio: 1, bonusPct: 0, milheiroBRL: 10 }),
+    { miles: 333, valueBRL: 3.33 },
   );
 });
 

@@ -30,7 +30,9 @@ export function compensa(i: {
     return INVALID;
   }
   const valuePerThousand =
-    Math.round(((cashPrice - taxes) / miles) * 1000 * 100) / 100;
+    Math.round(
+      Number((((cashPrice - taxes) / miles) * 1000).toFixed(9)) * 100,
+    ) / 100;
   if (!Number.isFinite(valuePerThousand)) return INVALID;
   let verdict: Verdict;
   if (valuePerThousand >= 24) verdict = "Compensa muito";

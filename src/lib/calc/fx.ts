@@ -11,5 +11,8 @@ export function cardSpendBRL(amountUSD: number, ptax: number): number {
   ) {
     return 0;
   }
-  return Math.round(amountUSD * ptax * (1 + IOF_RATE) * 100) / 100;
+  return (
+    Math.round(Number((amountUSD * ptax * (1 + IOF_RATE)).toFixed(9)) * 100) /
+    100
+  );
 }
