@@ -6,13 +6,13 @@ import { Chip } from "../Chip";
 import { PostCard } from "../PostCard";
 import { Search } from "../Search";
 import {
-  FORMAT_NAMES,
   filterPosts,
   type PostFilters,
   type PostSummary,
 } from "@/lib/filter-posts";
+import { FORMATS, FORMAT_SLUGS, type PillarSlug } from "@/lib/taxonomy";
 
-type Pillar = { slug: string; name: string };
+type Pillar = { slug: PillarSlug; name: string };
 
 const INITIAL: PostFilters = {
   pillar: "todos",
@@ -125,13 +125,13 @@ export function BlogFilters({
             >
               Todos
             </Chip>
-            {Object.entries(FORMAT_NAMES).map(([slug, name]) => (
+            {FORMAT_SLUGS.map((slug) => (
               <Chip
                 key={slug}
                 pressed={f.format === slug}
                 onClick={() => set({ format: slug })}
               >
-                {name}
+                {FORMATS[slug]}
               </Chip>
             ))}
           </div>

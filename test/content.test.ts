@@ -4,22 +4,51 @@ import { spawnSync } from "node:child_process";
 import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { getPillars, getPost, getPosts } from "../src/lib/content";
+import {
+  filterByCity,
+  getPillars,
+  getPost,
+  getPosts,
+} from "../src/lib/content";
+import { PILLARS } from "../src/lib/taxonomy";
 
-test("getPosts returns the 3 published seeds, newest first, without drafts", () => {
+// Properties, not counts: these must keep holding as real articles arrive.
+const SEEDS = [
+  "lisboa-60-mil-milhas",
+  "como-juntar-milhas-sem-viajar",
+  "nova-tabela-de-resgate",
+];
+
+test("getPosts is newest first and never returns a draft", () => {
   const posts = getPosts();
-  assert.equal(posts.length, 3);
   const dates = posts.map((p) => p.date);
   assert.deepEqual(dates, [...dates].sort().reverse());
   assert.ok(posts.every((p) => !p.draft));
   assert.equal(getPost("rascunho-exemplo"), undefined);
+  assert.ok(!posts.some((p) => p.slug === "rascunho-exemplo"));
 });
 
-test("getPosts({ city }) includes posts for every city", () => {
-  const posts = getPosts({ city: "belem" });
-  assert.ok(posts.some((p) => p.cidades.includes("todas")));
-  assert.ok(posts.some((p) => p.slug === "lisboa-60-mil-milhas"));
-  assert.equal(getPosts({ city: "manaus" }).length, 2);
+test("the published seeds are all present", () => {
+  const slugs = getPosts().map((p) => p.slug);
+  for (const slug of SEEDS) assert.ok(slugs.includes(slug), slug);
+  assert.equal(new Set(slugs).size, slugs.length, "slugs are unique");
+});
+
+test("getPosts({ city }) is filterByCity over the published posts", () => {
+  for (const city of ["belem", "manaus"]) {
+    assert.deepEqual(
+      getPosts({ city }).map((p) => p.slug),
+      filterByCity(getPosts(), city).map((p) => p.slug),
+    );
+  }
+  const belem = getPosts({ city: "belem" });
+  assert.ok(belem.some((p) => p.cidades.includes("todas")));
+  assert.ok(belem.some((p) => p.slug === "lisboa-60-mil-milhas"));
+  assert.ok(
+    !getPosts({ city: "manaus" }).some(
+      (p) => p.slug === "lisboa-60-mil-milhas",
+    ),
+  );
 });
 
 test("posts carry slug, url, toc and reading time", () => {
@@ -31,16 +60,19 @@ test("posts carry slug, url, toc and reading time", () => {
   assert.equal(post.summary?.length, 4);
 });
 
-test("getPillars lists the 8 pillars with non-draft counts", () => {
+test("getPillars lists every pillar and their counts sum to the posts", () => {
   const pillars = getPillars();
-  assert.equal(pillars.length, 8);
+  assert.deepEqual(
+    pillars.map((p) => p.slug),
+    Object.keys(PILLARS),
+  );
   assert.equal(
     pillars.find((p) => p.slug === "milhas")?.name,
     "Milhas e pontos",
   );
   assert.equal(
     pillars.reduce((n, p) => n + p.count, 0),
-    3,
+    getPosts().length,
   );
 });
 

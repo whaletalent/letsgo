@@ -1,18 +1,8 @@
 import { guias, noticias, relatos } from "#content";
+import { PILLARS, PILLAR_SLUGS, type PillarSlug } from "./taxonomy";
 
 export type Post =
   (typeof guias)[number] | (typeof noticias)[number] | (typeof relatos)[number];
-
-const PILLAR_NAMES: Record<string, string> = {
-  milhas: "Milhas e pontos",
-  cartoes: "Cartões e banco",
-  passagens: "Passagens baratas",
-  hospedagem: "Hospedagem e custo",
-  destinos: "Destinos e roteiros",
-  datas: "Datas e eventos",
-  tendencias: "Tendências 2027",
-  noticias: "Notícias explicadas",
-};
 
 const published: Post[] = [...guias, ...noticias, ...relatos]
   .filter((p) => !p.draft)
@@ -43,10 +33,14 @@ export function getPost(slug: string): Post | undefined {
   return published.find((p) => p.slug === slug);
 }
 
-export function getPillars(): { slug: string; name: string; count: number }[] {
-  return Object.entries(PILLAR_NAMES).map(([slug, name]) => ({
+export function getPillars(): {
+  slug: PillarSlug;
+  name: string;
+  count: number;
+}[] {
+  return PILLAR_SLUGS.map((slug) => ({
     slug,
-    name,
+    name: PILLARS[slug],
     count: published.filter((p) => p.pillar === slug).length,
   }));
 }

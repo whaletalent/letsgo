@@ -9,10 +9,10 @@ import { ProcessCard } from "@/components/post/ProcessCard";
 import { ReadingProgress } from "@/components/post/ReadingProgress";
 import { Sources } from "@/components/post/Sources";
 import { Toc } from "@/components/post/Toc";
-import { FORMAT_NAMES } from "@/lib/filter-posts";
-import { getPillars, getPost, getPosts } from "@/lib/content";
+import { getPost, getPosts } from "@/lib/content";
 import { formatDate } from "@/lib/format";
 import { siteUrl } from "@/lib/site";
+import { formatName, pillarName as nameOfPillar } from "@/lib/taxonomy";
 
 export const dynamicParams = false;
 
@@ -49,9 +49,8 @@ export default async function PostPage({ params }: Props) {
   const post = getPost(slug);
   if (!post) notFound();
 
-  const pillars = getPillars();
-  const pillarName = pillars.find((p) => p.slug === post.pillar)?.name ?? "";
-  const format = FORMAT_NAMES[post.format] ?? post.format;
+  const pillarName = nameOfPillar(post.pillar);
+  const format = formatName(post.format);
   const toc = post.toc.map((t) => ({
     id: headingId(t.title),
     title: t.title,
@@ -158,9 +157,7 @@ export default async function PostPage({ params }: Props) {
               <PostCard
                 key={p.slug}
                 post={p}
-                pillarName={
-                  pillars.find((x) => x.slug === p.pillar)?.name ?? ""
-                }
+                pillarName={nameOfPillar(p.pillar)}
               />
             ))}
           </div>

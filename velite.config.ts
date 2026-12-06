@@ -1,33 +1,13 @@
 import { defineCollection, defineConfig, s } from "velite";
-
-const pillars = [
-  "milhas",
-  "cartoes",
-  "passagens",
-  "hospedagem",
-  "destinos",
-  "datas",
-  "tendencias",
-  "noticias",
-] as const;
-
-const formats = [
-  "vale-a-pena",
-  "quanto-custa",
-  "saindo-de",
-  "testei",
-  "erros",
-  "comparativo",
-  "guia",
-] as const;
+import { FORMAT_SLUGS, PILLAR_SLUGS } from "./src/lib/taxonomy";
 
 const fields = {
   title: s.string().min(10).max(90),
   description: s.string().min(50).max(160),
   date: s.isodate(),
   updated: s.isodate().optional(),
-  pillar: s.enum(pillars),
-  format: s.enum(formats),
+  pillar: s.enum(PILLAR_SLUGS),
+  format: s.enum(FORMAT_SLUGS),
   cidades: s.array(s.string()).min(1),
   summary: s
     .array(s.object({ label: s.string(), value: s.string() }))
@@ -97,10 +77,10 @@ const relatos = defineCollection({
 });
 
 export default defineConfig({
-  root: process.env.VELITE_ROOT ?? "content",
+  root: process.env.VELITE_ROOT || "content",
   output: {
-    data: process.env.VELITE_OUT ?? ".velite",
-    assets: `${process.env.VELITE_OUT ?? ".velite"}/static`,
+    data: process.env.VELITE_OUT || ".velite",
+    assets: `${process.env.VELITE_OUT || ".velite"}/static`,
     clean: true,
   },
   collections: { guias, noticias, relatos },

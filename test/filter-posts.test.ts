@@ -1,6 +1,10 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { filterPosts, type PostSummary } from "../src/lib/filter-posts";
+import {
+  filterPosts,
+  type PostFilters,
+  type PostSummary,
+} from "../src/lib/filter-posts";
 
 const post = (over: Partial<PostSummary>): PostSummary => ({
   slug: "x",
@@ -35,11 +39,11 @@ const posts = [
     readingMinutes: 7,
   }),
 ];
-const all = {
+const all: PostFilters = {
   pillar: "todos",
   format: "todos",
   q: "",
-  sort: "recent" as const,
+  sort: "recent",
 };
 
 test("pillar todos returns everything", () => {

@@ -1,5 +1,6 @@
 import Link from "next/link";
-import { FORMAT_NAMES, type PostSummary } from "@/lib/filter-posts";
+import type { PostSummary } from "@/lib/filter-posts";
+import { formatName } from "@/lib/taxonomy";
 import { Placeholder } from "./Placeholder";
 
 export function PostCard({
@@ -11,7 +12,7 @@ export function PostCard({
   pillarName: string;
   feature?: boolean;
 }) {
-  const format = FORMAT_NAMES[post.format] ?? post.format;
+  const format = formatName(post.format);
   if (feature) {
     return (
       <Link
@@ -20,6 +21,7 @@ export function PostCard({
       >
         <Placeholder
           label={`Foto · ${post.title}`}
+          decorative
           ratio="4/3"
           className="min-h-[320px] flex-[1_1_560px] !rounded-none"
         />
@@ -51,7 +53,7 @@ export function PostCard({
   return (
     <Link href={post.url} className="card flex flex-col gap-3.5 text-ink">
       <div className="relative">
-        <Placeholder label={`Foto · ${post.title}`} ratio="4/3" />
+        <Placeholder label={`Foto · ${post.title}`} decorative ratio="4/3" />
         <span className="mono absolute left-3.5 top-3.5 rounded-full bg-paper px-3 py-1.5 text-[11px] uppercase">
           {format}
         </span>

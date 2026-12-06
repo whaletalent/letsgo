@@ -1,31 +1,22 @@
 import { fold } from "./format";
+import type { FormatSlug, PillarSlug } from "./taxonomy";
 
 export type PostSummary = {
   slug: string;
   title: string;
   description: string;
-  pillar: string;
-  format: string;
+  pillar: PillarSlug;
+  format: FormatSlug;
   date: string;
   readingMinutes: number;
   url: string;
 };
 
 export type PostFilters = {
-  pillar: string;
-  format: string;
+  pillar: PillarSlug | "todos";
+  format: FormatSlug | "todos";
   q: string;
   sort: "recent" | "read";
-};
-
-export const FORMAT_NAMES: Record<string, string> = {
-  "vale-a-pena": "Vale a pena?",
-  "quanto-custa": "Quanto custa",
-  "saindo-de": "Saindo de",
-  testei: "Testei",
-  erros: "Erros que custam caro",
-  comparativo: "Comparativo",
-  guia: "Guia",
 };
 
 export function filterPosts(
