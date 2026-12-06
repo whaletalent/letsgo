@@ -19,15 +19,22 @@ const normalizeRoute = (href: string): string => {
   return withLead.endsWith("/") ? withLead : `${withLead}/`;
 };
 
-const MD_LINK = /\[[^\]]*\]\((\/[^)\s]*)\)/g;
-const JSX_HREF = /href=\{?["'`](\/[^"'`]*)["'`]/g;
+const MD_LINK = /(?<!!)\[[^\]]*\]\(([^)\s]*)\)/g;
+const JSX_HREF = /href=\{?["'`]([^"'`]*)["'`]/g;
 
-function internalLinks(body: string): string[] {
+// Every link target in the body, markdown and next/link-style.
+function linkTargets(body: string): string[] {
   const links: string[] = [];
   for (const re of [MD_LINK, JSX_HREF]) {
     for (const m of body.matchAll(re)) links.push(m[1] as string);
   }
-  return links;
+  return links.filter((l) => l !== "");
+}
+
+const isExternal = (l: string) => /^(https?:|mailto:|#)/.test(l);
+
+export function stripFrontmatter(raw: string): string {
+  return raw.replace(/\r\n?/g, "\n").replace(/^---\n[\s\S]*?\n---\n/, "");
 }
 
 function firstParagraph(body: string): string {
@@ -39,6 +46,7 @@ function firstParagraph(body: string): string {
 }
 
 export function seoCheck(post: SeoPost, routes: Set<string>): string[] {
+  const body = post.body.replace(/\r\n?/g, "\n");
   const problems: string[] = [];
   const known = new Set([...routes].map(normalizeRoute));
 
@@ -51,20 +59,28 @@ export function seoCheck(post: SeoPost, routes: Set<string>): string[] {
     problems.push(
       `slug "${post.slug}" is not ascii kebab-case up to 60 characters`,
     );
-  if (/^# /m.test(post.body)) problems.push("body has an h1 (use ## headings)");
+  if (/^# /m.test(body)) problems.push("body has an h1 (use ## headings)");
 
-  const links = internalLinks(post.body);
-  if (links.length < 2)
-    problems.push(`${links.length} internal link(s) (want at least 2)`);
-  for (const link of new Set(links)) {
-    if (!known.has(normalizeRoute(link)))
-      problems.push(`broken internal link ${link}`);
+  const targets = linkTargets(body);
+  const internal = new Set<string>();
+  for (const link of targets) {
+    if (isExternal(link)) continue;
+    if (!link.startsWith("/")) {
+      problems.push(`relative link ${link} (use a root-relative /path/)`);
+      continue;
+    }
+    internal.add(normalizeRoute(link));
+  }
+  if (internal.size < 2)
+    problems.push(
+      `${internal.size} internal link(s) (want at least 2 distinct)`,
+    );
+  for (const route of internal) {
+    if (!known.has(route)) problems.push(`broken internal link ${route}`);
   }
 
   const words = new Set(fold(post.title).match(/\p{L}{4,}/gu) ?? []);
-  const para = new Set(
-    fold(firstParagraph(post.body)).match(/\p{L}{4,}/gu) ?? [],
-  );
+  const para = new Set(fold(firstParagraph(body)).match(/\p{L}{4,}/gu) ?? []);
   if (![...words].some((w) => para.has(w)))
     problems.push("first paragraph mentions no word of the title");
 
@@ -100,7 +116,7 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
     const file = `content/${dirs[post.type]}/${post.slug}.mdx`;
     // Velite's `body` is compiled code: check the source text instead.
     const raw = readFileSync(file, "utf8");
-    const source = raw.replace(/^---\n[\s\S]*?\n---\n/, "");
+    const source = stripFrontmatter(raw);
     for (const problem of seoCheck({ ...post, body: source }, routes)) {
       console.log(`${file}: ${problem}`);
       failed += 1;

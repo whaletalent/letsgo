@@ -9,7 +9,12 @@ export type QueueIssue = {
   labels: string[];
   createdAt: string;
   approvedBy: { login: string; permission: string } | null;
+  approvedAt: string | null;
+  // Title renamed, or body edited, after the approving label.
+  editedAfterApproval: boolean;
 };
+
+const BOT = "letsgo-bot[bot]";
 
 export function nextApproved(issues: QueueIssue[]): number | null {
   const eligible = issues
@@ -17,7 +22,9 @@ export function nextApproved(issues: QueueIssue[]): number | null {
       (i) =>
         i.labels.includes("aprovada") &&
         !i.labels.includes("em-redacao") &&
+        !i.editedAfterApproval &&
         i.approvedBy !== null &&
+        i.approvedBy.login !== BOT &&
         isAdmin(i.approvedBy.permission),
     )
     .sort((a, b) => a.createdAt.localeCompare(b.createdAt));
@@ -26,11 +33,47 @@ export function nextApproved(issues: QueueIssue[]): number | null {
 
 type TimelineEvent = {
   event: string;
+  created_at?: string;
   label?: { name: string };
   actor?: { login: string } | null;
 };
 
-if (process.argv[1] === fileURLToPath(import.meta.url)) {
+// True if the title was renamed after `approvedAt`, or the body was last
+// edited after it. Fails closed: no approval time means edited.
+export function editedAfterApproval(
+  events: TimelineEvent[],
+  approvedAt: string | null,
+  lastEditedAt: string | null,
+): boolean {
+  if (!approvedAt) return true;
+  const at = Date.parse(approvedAt);
+  if (lastEditedAt && Date.parse(lastEditedAt) > at) return true;
+  return events.some(
+    (e) =>
+      e.event === "renamed" && (!e.created_at || Date.parse(e.created_at) > at),
+  );
+}
+
+function lastEditedAt(repo: string, number: number): string | null {
+  const [owner, name] = repo.split("/");
+  const out = ghJson<{
+    data: { repository: { issue: { lastEditedAt: string | null } } };
+  }>([
+    "api",
+    "graphql",
+    "-f",
+    "query=query($owner:String!,$name:String!,$number:Int!){repository(owner:$owner,name:$name){issue(number:$number){lastEditedAt}}}",
+    "-f",
+    `owner=${owner}`,
+    "-f",
+    `name=${name}`,
+    "-F",
+    `number=${number}`,
+  ]);
+  return out.data.repository.issue.lastEditedAt;
+}
+
+function main() {
   const repo = repoFrom(process.argv[2]);
   const listed = ghJson<
     { number: number; createdAt: string; labels: { name: string }[] }[]
@@ -61,20 +104,39 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
     const labeled = pages
       .flat()
       .filter((e) => e.event === "labeled" && e.label?.name === "aprovada");
-    const login = labeled.at(-1)?.actor?.login;
+    const last = labeled.at(-1);
+    const login = last?.actor?.login;
     let approvedBy: QueueIssue["approvedBy"] = null;
     if (login) {
       if (!permissions.has(login))
         permissions.set(login, permissionOf(repo, login));
       approvedBy = { login, permission: permissions.get(login) as string };
     }
+    const approvedAt = last?.created_at ?? null;
     return {
       number: i.number,
       createdAt: i.createdAt,
       labels: i.labels.map((l) => l.name),
       approvedBy,
+      approvedAt,
+      editedAfterApproval: editedAfterApproval(
+        pages.flat(),
+        approvedAt,
+        lastEditedAt(repo, i.number),
+      ),
     };
   });
   const next = nextApproved(issues);
   if (next !== null) console.log(next);
+}
+
+if (process.argv[1] === fileURLToPath(import.meta.url)) {
+  // Fails closed: on any error nothing is printed, so no issue is picked.
+  try {
+    main();
+  } catch (error) {
+    console.error(
+      `next-approved: ${error instanceof Error ? error.message : String(error)}`,
+    );
+  }
 }

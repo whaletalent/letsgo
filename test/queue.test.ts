@@ -1,6 +1,10 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { nextApproved, type QueueIssue } from "../scripts/queue/next-approved";
+import {
+  editedAfterApproval,
+  nextApproved,
+  type QueueIssue,
+} from "../scripts/queue/next-approved";
 
 const admin = { login: "owner", permission: "admin" };
 const issue = (
@@ -12,6 +16,8 @@ const issue = (
   labels: ["aprovada"],
   createdAt,
   approvedBy: admin,
+  approvedAt: "2027-01-01T00:00:00Z",
+  editedAfterApproval: false,
   ...over,
 });
 
@@ -40,4 +46,52 @@ test("nextApproved skips em-redacao and picks the oldest admin-approved", () => 
 
 test("nextApproved returns null for an empty queue", () => {
   assert.equal(nextApproved([]), null);
+});
+
+test("nextApproved rejects issues edited after approval", () => {
+  assert.equal(
+    nextApproved([issue(5, "2027-01-01", { editedAfterApproval: true })]),
+    null,
+  );
+});
+
+test("nextApproved never accepts the bot as approver", () => {
+  assert.equal(
+    nextApproved([
+      issue(6, "2027-01-01", {
+        approvedBy: { login: "letsgo-bot[bot]", permission: "admin" },
+      }),
+    ]),
+    null,
+  );
+});
+
+test("editedAfterApproval flags renames and later body edits", () => {
+  const approved = "2027-01-02T10:00:00Z";
+  const labeled = { event: "labeled", created_at: approved };
+  assert.equal(editedAfterApproval([labeled], approved, null), false);
+  assert.equal(
+    editedAfterApproval([labeled], approved, "2027-01-02T09:00:00Z"),
+    false,
+  );
+  assert.equal(
+    editedAfterApproval([labeled], approved, "2027-01-02T11:00:00Z"),
+    true,
+  );
+  assert.equal(
+    editedAfterApproval(
+      [labeled, { event: "renamed", created_at: "2027-01-02T10:30:00Z" }],
+      approved,
+      null,
+    ),
+    true,
+  );
+  assert.equal(
+    editedAfterApproval(
+      [{ event: "renamed", created_at: "2027-01-02T09:30:00Z" }, labeled],
+      approved,
+      null,
+    ),
+    false,
+  );
 });

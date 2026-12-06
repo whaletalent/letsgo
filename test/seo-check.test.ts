@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { seoCheck } from "../scripts/seo-check";
+import { seoCheck, stripFrontmatter } from "../scripts/seo-check";
 
 const routes = new Set([
   "/blog/como-juntar-milhas-sem-viajar/",
@@ -101,4 +101,39 @@ test("flags a bad slug, too few links and a first paragraph without a title word
 test("ignores external and mailto links", () => {
   const body = goodPost.body + " [e](https://x.com/a) [m](mailto:a@b.c)";
   assert.deepEqual(seoCheck({ ...goodPost, body }, routes), []);
+});
+
+test("counts distinct internal routes toward the minimum", () => {
+  const body =
+    goodPost.body + "\n[again](/blog/como-juntar-milhas-sem-viajar#x)";
+  const same =
+    "Juntar milhas é mais simples do que parece.\n\n[a](/ferramentas/) [b](/ferramentas) [c](/ferramentas/#x)";
+  assert.deepEqual(seoCheck({ ...goodPost, body }, routes), []);
+  assert.match(
+    seoCheck({ ...goodPost, body: same }, routes).join("|"),
+    /1 internal/,
+  );
+});
+
+test("flags relative links", () => {
+  const problems = seoCheck(
+    { ...goodPost, body: goodPost.body + " [x](outra-pagina) [y](#ancora)" },
+    routes,
+  );
+  assert.equal(problems.length, 1);
+  assert.match(problems[0], /relative link outra-pagina/);
+});
+
+test("stripFrontmatter handles CRLF", () => {
+  const raw = "---\r\ntitle: x\r\n---\r\n\r\nCorpo.\r\n";
+  assert.equal(stripFrontmatter(raw).trim(), "Corpo.");
+});
+
+test("seoCheck copes with CRLF bodies", () => {
+  const body = goodPost.body.replace(/\n/g, "\r\n");
+  assert.deepEqual(seoCheck({ ...goodPost, body }, routes), []);
+  assert.match(
+    seoCheck({ ...goodPost, body: "# H1\r\n" + body }, routes)[0],
+    /h1/i,
+  );
 });

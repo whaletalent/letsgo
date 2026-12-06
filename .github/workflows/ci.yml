@@ -49,22 +49,39 @@ jobs:
       - run: npx playwright install --with-deps chromium
       - run: npm run e2e
 
-  # Agent PRs may only touch content/ and data/ (never data/generated/).
+  # Agent PRs (agent/* head or opened by the bot) may only touch content/ and
+  # data/ (never data/generated/). Runs on every PR so it can be required.
   check-paths:
-    if: startsWith(github.head_ref, 'agent/')
+    if: github.event_name == 'pull_request'
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
-      - uses: actions/checkout@v7
+      - name: Decide whether this is an agent PR
+        id: agent
+        env:
+          HEAD_REF: ${{ github.head_ref }}
+          PR_AUTHOR: ${{ github.event.pull_request.user.login }}
+        run: |
+          if [[ "$HEAD_REF" == agent/* || "$PR_AUTHOR" == "letsgo-bot[bot]" ]]; then
+            echo "enforce=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "not an agent PR"
+            echo "enforce=false" >> "$GITHUB_OUTPUT"
+          fi
+      - if: steps.agent.outputs.enforce == 'true'
+        uses: actions/checkout@v7
         with:
           fetch-depth: 0
           persist-credentials: false
-      - uses: actions/setup-node@v7
+      - if: steps.agent.outputs.enforce == 'true'
+        uses: actions/setup-node@v7
         with:
           node-version-file: .nvmrc
           cache: npm
-      - run: npm ci
-      - run: npx tsx scripts/guards/check-paths.ts "origin/$BASE_REF"
+      - if: steps.agent.outputs.enforce == 'true'
+        run: npm ci
+      - if: steps.agent.outputs.enforce == 'true'
+        run: npx tsx scripts/guards/check-paths.ts "origin/$BASE_REF"
         env:
           BASE_REF: ${{ github.base_ref }}
 
@@ -88,9 +105,14 @@ jobs:
           EVENT: ${{ github.event_name }}
           BASE_REF: ${{ github.base_ref }}
         run: |
+          set -euo pipefail
           if [ "$EVENT" != "pull_request" ]; then
             echo "touched=true" >> "$GITHUB_OUTPUT"
-          elif git diff --name-only "origin/$BASE_REF...HEAD" | grep -q '^content/'; then
+            exit 0
+          fi
+          # Diff into a variable first so a git error fails the job.
+          changed="$(git diff --name-only "origin/$BASE_REF...HEAD")"
+          if grep -q '^content/' <<< "$changed"; then
             echo "touched=true" >> "$GITHUB_OUTPUT"
           else
             echo "touched=false" >> "$GITHUB_OUTPUT"
