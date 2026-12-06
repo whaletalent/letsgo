@@ -26,6 +26,9 @@ export const PRICES_API = {
 
 const KEEP_DAYS = 400;
 
+/** Counts only (no URLs, no token): lets the CLI explain an all-failed run. */
+export type RouteStats = { requests: number; failures: Record<string, number> };
+
 const responseSchema = z.object({
   success: z.boolean(),
   currency: z.string().optional(),
@@ -52,28 +55,37 @@ async function fetchOne(
   token: string,
   get: Get,
   today: string,
+  stats?: RouteStats,
 ): Promise<RouteQuote | null> {
+  const fail = (reason: string) => {
+    if (stats) stats.failures[reason] = (stats.failures[reason] ?? 0) + 1;
+    return null;
+  };
+  if (stats) stats.requests++;
   try {
     const body = await get(buildRoutesUrl(origin, to), {
       "X-Access-Token": token,
     });
     const parsed = responseSchema.safeParse(body);
-    if (!parsed.success || !parsed.data.success) return null;
+    if (!parsed.success || !parsed.data.success) {
+      return fail("unexpected response");
+    }
     if (parsed.data.currency && parsed.data.currency.toLowerCase() !== "brl") {
-      return null;
+      return fail("unexpected response");
     }
     const best = parsed.data.data[0];
-    if (!best) return null;
+    if (!best) return fail("no fare");
     return {
       to,
       priceBRL: best.price,
       departDate: best.departure_at.slice(0, 10),
       fetchedAt: today,
     };
-  } catch {
+  } catch (error) {
     // Network or HTTP failure: nothing is written for this destination.
-    // Deliberately no logging of the error (it could carry request details).
-    return null;
+    // Only the status ("HTTP 401") is kept; other messages are not recorded.
+    const message = (error as Error).message;
+    return fail(/^HTTP \d{3}$/.test(message) ? message : "request failed");
   }
 }
 
@@ -84,12 +96,13 @@ export async function fetchRoutes(
   token: string | undefined,
   get: Get,
   today: string,
+  stats?: RouteStats,
 ): Promise<RouteQuote[] | null> {
   if (!token) return null;
   const quotes: RouteQuote[] = [];
   for (const to of destinations) {
     if (to === origin) continue;
-    const quote = await fetchOne(origin, to, token, get, today);
+    const quote = await fetchOne(origin, to, token, get, today, stats);
     if (quote) quotes.push(quote);
   }
   return quotes.length > 0 ? quotes : null;
@@ -130,6 +143,8 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
       d.iata ? [d.iata] : [],
     );
     mkdirSync(join(outDir, "rotas"), { recursive: true });
+    const stats: RouteStats = { requests: 0, failures: {} };
+    let total = 0;
     for (const city of data.cities) {
       const fresh = await fetchRoutes(
         city.iata,
@@ -137,6 +152,7 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
         token,
         getJson,
         today,
+        stats,
       );
       if (!fresh) {
         console.log(`${city.iata}: no quotes, file left untouched.`);
@@ -147,7 +163,17 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
         join(outDir, "rotas", `${city.iata}.json`),
         `${JSON.stringify(mergeQuotes(existing, fresh, today), null, 2)}\n`,
       );
+      total += fresh.length;
       console.log(`${city.iata}: ${fresh.length} quotes.`);
+    }
+    if (total === 0) {
+      // Likely a bad or expired token. Counts only, never the token.
+      const detail = Object.entries(stats.failures)
+        .map(([reason, n]) => `${reason} x${n}`)
+        .join(", ");
+      console.log(
+        `::warning::Travelpayouts returned no quotes (${stats.requests} requests: ${detail || "none"}). Check TRAVELPAYOUTS_TOKEN.`,
+      );
     }
   }
 }

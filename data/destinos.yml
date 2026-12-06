@@ -75,7 +75,7 @@
   source: https://www.smiles.com.br/
   checkedAt: 2026-12-06
 - slug: buenos-aires
-  iata: EZE
+  iata: BUE
   name: Buenos Aires
   region: América do Sul
   style: [cidade]

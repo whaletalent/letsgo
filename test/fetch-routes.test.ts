@@ -166,3 +166,22 @@ test("readRoutes: absent file gives [], valid gives quotes, corrupt throws", () 
     rmSync(dir, { recursive: true, force: true });
   }
 });
+
+test("fetchRoutes reports counts and status codes, never the token", async () => {
+  const stats = { requests: 0, failures: {} as Record<string, number> };
+  const got = await fetchRoutes(
+    "BEL",
+    ["LIS", "MAD", "SCL"],
+    "secret-token",
+    async (url) => {
+      if (url.includes("destination=SCL")) return { success: false, data: [] };
+      throw new Error("HTTP 401");
+    },
+    "2026-12-06",
+    stats,
+  );
+  assert.equal(got, null);
+  assert.equal(stats.requests, 3);
+  assert.deepEqual(stats.failures, { "HTTP 401": 2, "unexpected response": 1 });
+  assert.ok(!JSON.stringify(stats).includes("secret-token"));
+});

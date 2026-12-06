@@ -2,9 +2,10 @@ name: Daily data
 
 # Fetches PTAX (Banco Central) and route prices once a day, stores them on the
 # `dados` branch (data/generated/) and triggers a deploy. Main never changes.
+# 17:00 UTC = 14:00 BRT, after the BCB closing PTAX is published.
 on:
   schedule:
-    - cron: "0 9 * * *"
+    - cron: "0 17 * * *"
   workflow_dispatch:
 
 permissions:
@@ -42,13 +43,13 @@ jobs:
             *) echo "Could not query the remote (exit $code)." >&2; exit 1 ;;
           esac
 
-      # Only this checkout keeps credentials (it is the one that pushes).
+      # No credentials stay in .git/config; the push step passes the token itself.
       - name: Check out dados
         uses: actions/checkout@v7
         with:
           ref: ${{ steps.probe.outputs.ref }}
           path: dados
-          persist-credentials: true
+          persist-credentials: false
 
       - name: Create dados as an orphan branch (first run)
         if: steps.probe.outputs.ref == 'main'
@@ -71,6 +72,8 @@ jobs:
       - name: Commit and push to dados
         id: commit
         working-directory: dados
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
         run: |
           # data/generated is gitignored on main, hence -f.
           git add -f data/generated
@@ -82,7 +85,10 @@ jobs:
           git -c user.name="github-actions[bot]" \
               -c user.email="41898699+github-actions[bot]@users.noreply.github.com" \
               commit -m "data: $(date -u +%F)"
-          git push origin HEAD:dados
+          auth="$(printf 'x-access-token:%s' "$GITHUB_TOKEN" | base64 -w0)"
+          echo "::add-mask::$auth"
+          git -c "http.https://github.com/.extraheader=AUTHORIZATION: basic $auth" \
+              push origin HEAD:dados
           echo "changed=true" >> "$GITHUB_OUTPUT"
 
       - name: Trigger a deploy

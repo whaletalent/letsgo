@@ -67,10 +67,13 @@ function Sparkline({ series }: { series: readonly MonthMin[] }) {
 export function RoutesTable({
   originIata,
   routes,
+  names = {},
   today,
 }: {
   originIata: string;
   routes: readonly RouteQuote[];
+  /** Destination name by IATA code. */
+  names?: Readonly<Record<string, string>>;
   /** YYYY-MM-DD; anchors the 12-month window. */
   today: string;
 }) {
@@ -101,7 +104,8 @@ export function RoutesTable({
           {rows.map((r) => (
             <tr key={r.to} className="border-t border-ink/[.08]">
               <td className="px-6 py-4">
-                <span className="mono">
+                {names[r.to] ? <div>{names[r.to]}</div> : null}
+                <span className="mono text-[13px] text-muted">
                   {originIata} → {r.to}
                 </span>
               </td>

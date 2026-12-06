@@ -5,7 +5,7 @@ import { CopyFeed } from "@/components/city/CopyFeed";
 import { RoutesTable } from "@/components/city/RoutesTable";
 import { PostCard } from "@/components/PostCard";
 import { getPosts } from "@/lib/content";
-import { getCities, getCity } from "@/lib/data";
+import { getCities, getCity, getDestinations } from "@/lib/data";
 import { siteUrl } from "@/lib/site";
 import { pillarName } from "@/lib/taxonomy";
 import { getRoutes } from "@/lib/routes";
@@ -37,6 +37,9 @@ export default async function CityPage({ params }: Props) {
   const city = getCity((await params).cidade);
   if (!city) notFound();
   const routes = getRoutes(city.iata);
+  const destinationNames = Object.fromEntries(
+    getDestinations().flatMap((d) => (d.iata ? [[d.iata, d.name]] : [])),
+  );
   const posts = getPosts({ city: city.slug });
   const others = getCities().filter((c) => c.slug !== city.slug);
 
@@ -65,6 +68,7 @@ export default async function CityPage({ params }: Props) {
         <RoutesTable
           originIata={city.iata}
           routes={routes}
+          names={destinationNames}
           today={new Date().toISOString().slice(0, 10)}
         />
       </section>
