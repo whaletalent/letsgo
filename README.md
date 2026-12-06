@@ -1,6 +1,6 @@
-# <Project>
+# letsGo
 
-<One sentence: what it is and who it's for.>
+Blog de viagem barata e milhas, escrito por agentes de IA e aprovado por gente. A portfolio project.
 
 [![CI](https://github.com/whaletalent/letsgo/actions/workflows/ci.yml/badge.svg)](https://github.com/whaletalent/letsgo/actions/workflows/ci.yml)
 [![Deploy](https://github.com/whaletalent/letsgo/actions/workflows/deploy.yml/badge.svg)](https://github.com/whaletalent/letsgo/actions/workflows/deploy.yml)

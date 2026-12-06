@@ -10,7 +10,7 @@
     "format": "prettier --write .",
     "format:check": "prettier --check .",
     "typecheck": "tsc --noEmit",
-    "test": "tsx --test --test-reporter=spec test/*.test.ts",
+    "test": "tsx --test --test-reporter=spec \"test/**/*.test.ts\"",
     "e2e": "playwright test"
   },
   "dependencies": {
