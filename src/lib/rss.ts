@@ -1,8 +1,8 @@
 import { getPosts, type Post } from "./content";
+import { getCities, getCity } from "./data";
 import { siteUrl } from "./site";
 
-// replaced in Plan 2 Task 1
-export const CITIES = ["belem"];
+export const CITIES = getCities().map((c) => c.slug);
 
 export type FeedPost = Pick<
   Post,
@@ -62,7 +62,7 @@ export const mainFeed = () =>
 
 export const cityFeed = (city: string) =>
   buildFeed({
-    title: `letsGo: saindo de ${city}`,
+    title: `letsGo: saindo de ${getCity(city)?.name ?? city}`,
     link: siteUrl("/blog/"),
     posts: getPosts({ city }),
   });

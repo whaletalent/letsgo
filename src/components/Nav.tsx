@@ -2,7 +2,8 @@
 
 import Link from "next/link";
 import { useEffect, useId, useRef, useState } from "react";
-import { withBase } from "@/lib/format";
+import { CityPicker } from "@/components/city/CityPicker";
+import { useCity } from "@/components/city/CityProvider";
 
 const links = [
   { href: "/blog/", label: "Blog" },
@@ -13,19 +14,19 @@ const links = [
   { href: "/sobre/", label: "Sobre" },
 ];
 
+const PAINEL = { href: "/painel/", label: "Meu painel" };
+
 const mobileLinks = [
   ...links.filter((l) => l.label !== "Milhas" && l.label !== "Sobre"),
   { href: "/temas/milhas/", label: "Milhas e pontos" },
-  { href: "/saindo-de/belem/", label: "Saindo de Belém" },
   { href: "/sobre/", label: "Sobre" },
+  PAINEL,
 ];
-
-// The main feed until plan 2 adds the per-city feed page. A plain <a>: the
-// feed is a file, not a page, so it gets the base path from `withBase`.
-const RSS_HREF = withBase("/rss.xml");
 
 export function Nav() {
   const [open, setOpen] = useState(false);
+  const { city } = useCity();
+  const rssHref = `/saindo-de/${city.slug}/#rss`;
   const panelId = useId();
   const buttonRef = useRef<HTMLButtonElement>(null);
 
@@ -81,8 +82,30 @@ export function Nav() {
           ))}
         </div>
         <div className="flex-1" />
-        <a
-          href={RSS_HREF}
+        <div className="desk">
+          <CityPicker />
+        </div>
+        <Link
+          href={PAINEL.href}
+          aria-label={PAINEL.label}
+          className="btn desk flex size-11 items-center justify-center rounded-full bg-sand"
+        >
+          <svg
+            width="18"
+            height="18"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            strokeWidth="2"
+            strokeLinecap="round"
+            aria-hidden="true"
+          >
+            <circle cx="12" cy="8" r="4" />
+            <path d="M4 21c1.5-4 4.5-6 8-6s6.5 2 8 6" />
+          </svg>
+        </Link>
+        <Link
+          href={rssHref}
           className="btn desk flex h-11 items-center gap-2 rounded-full bg-ink px-5 text-sm font-semibold text-paper hover:text-paper"
         >
           <svg
@@ -98,7 +121,7 @@ export function Nav() {
             <path d="M5 19h.01M5 12a7 7 0 0 1 7 7M5 5a14 14 0 0 1 14 14" />
           </svg>
           Seguir por RSS
-        </a>
+        </Link>
         <button
           ref={buttonRef}
           type="button"
@@ -128,6 +151,9 @@ export function Nav() {
         hidden={!open}
         className="pop glass mob mt-2 flex flex-col rounded-[28px] border border-ink/10 p-3 text-xl"
       >
+        <div className="px-3 py-2">
+          <CityPicker />
+        </div>
         {mobileLinks.map((l) => (
           <Link
             key={l.label}
@@ -138,13 +164,13 @@ export function Nav() {
             {l.label}
           </Link>
         ))}
-        <a
-          href={RSS_HREF}
+        <Link
+          href={rssHref}
           className="px-3 py-3.5"
           onClick={() => setOpen(false)}
         >
           Seguir por RSS
-        </a>
+        </Link>
       </nav>
     </div>
   );

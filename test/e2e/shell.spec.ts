@@ -20,7 +20,7 @@ test.describe("desktop", () => {
     }
     await expect(
       nav.getByRole("link", { name: "Seguir por RSS" }),
-    ).toHaveAttribute("href", "/rss.xml");
+    ).toHaveAttribute("href", "/saindo-de/belem/#rss");
     await expect(page.getByRole("button", { name: /menu/i })).toBeHidden();
     const color = (loc: Locator) =>
       loc.evaluate((el) => getComputedStyle(el).color);
@@ -40,7 +40,7 @@ test.describe("desktop", () => {
     const footer = page.locator("footer");
     await expect(
       footer.getByRole("link", { name: "Feeds RSS" }),
-    ).toHaveAttribute("href", "/rss.xml");
+    ).toHaveAttribute("href", "/#rss");
     await expect(
       footer.getByRole("link", { name: "Sugerir uma pauta" }),
     ).toHaveAttribute("href", "/sobre/#relato");
@@ -143,7 +143,7 @@ test("each city has its feed at /rss/<cidade>.xml", async ({ request }) => {
   expect(res.status()).toBe(200);
   const xml = await res.text();
   expect(xml).toContain('<rss version="2.0">');
-  expect(xml).toContain("<title>letsGo: saindo de belem</title>");
+  expect(xml).toContain("<title>letsGo: saindo de Belém</title>");
   expect(xml).toContain("/blog/lisboa-60-mil-milhas/");
   expect((await request.get("/rss/belem/feed.xml")).status()).toBe(404);
 });

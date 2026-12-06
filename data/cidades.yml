@@ -1,0 +1,19 @@
+# Origin cities, from the Origem canvas (three for now; the list will be rethought). Names/IATA codes are public facts.
+- slug: belem
+  name: Belém
+  iata: BEL
+  region: Norte
+  source: https://www.ibge.gov.br/cidades-e-estados
+  checkedAt: 2026-12-06
+- slug: manaus
+  name: Manaus
+  iata: MAO
+  region: Norte
+  source: https://www.ibge.gov.br/cidades-e-estados
+  checkedAt: 2026-12-06
+- slug: sao-luis
+  name: São Luís
+  iata: SLZ
+  region: Nordeste
+  source: https://www.ibge.gov.br/cidades-e-estados
+  checkedAt: 2026-12-06

@@ -21,14 +21,23 @@ export const FORMATS = {
   guia: "Guia",
 } as const;
 
+// Optional reading level of a post, used by the trail on the pillar pages.
+export const LEVELS = {
+  iniciante: "Iniciante",
+  intermediario: "Intermediário",
+  avancado: "Avançado",
+} as const;
+
 export type PillarSlug = keyof typeof PILLARS;
 export type FormatSlug = keyof typeof FORMATS;
+export type LevelSlug = keyof typeof LEVELS;
 
 type Slugs<T> = [keyof T & string, ...(keyof T & string)[]];
 const slugs = <T extends object>(table: T) => Object.keys(table) as Slugs<T>;
 
 export const PILLAR_SLUGS = slugs(PILLARS);
 export const FORMAT_SLUGS = slugs(FORMATS);
+export const LEVEL_SLUGS = slugs(LEVELS);
 
 export const pillarName = (slug: string): string =>
   PILLARS[slug as PillarSlug] ?? slug;

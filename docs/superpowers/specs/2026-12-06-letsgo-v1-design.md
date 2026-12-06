@@ -91,7 +91,7 @@ reports only for trips the signer really made).
 
 ## Data files (`data/`, each item has `source` and `checkedAt`)
 
-- `cidades.yml`: `{ slug, name, iata, region }` — the 12 origin cities of the canvas.
+- `cidades.yml`: `{ slug, name, iata, region }` — the origin cities: v1 has 3 (Belém, Manaus, São Luís), more planned later.
 - `programas.yml`: `{ slug, name, kind: aerea|banco|hotel, bestFor }`.
 - `milheiro.yml`: `{ program, valueBRL }` — reference value per 1,000 miles.
 - `destinos.yml`: `{ slug, name, region, style[], days, milesFrom: {cityIata: miles}, cashFrom }` (marked "estimativa" in UI).
@@ -113,7 +113,7 @@ reports only for trips the signer really made).
 
 ## Data jobs (GitHub Actions, free)
 
-- `data.yml` daily 09:00 UTC: fetch PTAX (BCB Olinda OData, last business day within 7 days),
+- `data.yml` daily 17:00 UTC (`0 17 * * *`, after the BCB closing PTAX): fetch PTAX (BCB Olinda OData, last business day within 7 days),
   Travelpayouts cheapest prices per origin (token in secret `TRAVELPAYOUTS_TOKEN`; skipped if absent),
   write `data/generated/*` on branch `dados` (unprotected, bot-only), then trigger `deploy.yml`.
 - `deploy.yml` checks out `dados:data/generated` before building; on missing files the build

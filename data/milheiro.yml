@@ -1,0 +1,34 @@
+# Reference value of 1,000 miles in R$. The only figure on the canvas is the letsGo
+# monthly reference, R$ 20,00 per milheiro (Main canvas, "Compensa?"), used here for
+# every program. Per-program values are NOT sourced, so all are unverified estimates.
+# TODO verify: replace with each program's real milheiro (sale/redemption price).
+- program: latam-pass
+  valueBRL: 20
+  verified: false
+  source: https://www.latampass.latam.com/
+  checkedAt: 2026-12-06
+- program: smiles
+  valueBRL: 20
+  verified: false
+  source: https://www.smiles.com.br/
+  checkedAt: 2026-12-06
+- program: azul-fidelidade
+  valueBRL: 20
+  verified: false
+  source: https://www.voeazul.com.br/
+  checkedAt: 2026-12-06
+- program: livelo
+  valueBRL: 20
+  verified: false
+  source: https://www.livelo.com.br/
+  checkedAt: 2026-12-06
+- program: esfera
+  valueBRL: 20
+  verified: false
+  source: https://www.esfera.com.vc/
+  checkedAt: 2026-12-06
+- program: all-accor
+  valueBRL: 20
+  verified: false
+  source: https://all.accor.com/
+  checkedAt: 2026-12-06

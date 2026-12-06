@@ -157,6 +157,11 @@ body {
   transform-origin: top;
 }
 
+/* Popover anchored under its chip: grows from the chip's corner. */
+.pop.pop-chip {
+  transform-origin: top left;
+}
+
 :focus-visible {
   outline: 2px solid var(--color-sea);
   outline-offset: 3px;
@@ -204,5 +209,13 @@ body {
 @media (prefers-reduced-motion: reduce) {
   .reading-progress {
     display: none;
+  }
+}
+
+/* Gauge needle on the home Compensa card: rotates with transform only. */
+@layer components {
+  .needle {
+    transform-origin: 110px 110px;
+    transition: transform 700ms var(--ease-out-expo);
   }
 }

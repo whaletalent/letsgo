@@ -1,0 +1,37 @@
+# The 6 programs of the Pilar canvas. `bestFor` is the canvas copy.
+- slug: latam-pass
+  name: LATAM Pass
+  kind: aerea
+  bestFor: Quem voa LATAM e quer muitas rotas nacionais saindo do Norte e do Nordeste.
+  source: https://www.latampass.latam.com/
+  checkedAt: 2026-12-06
+- slug: smiles
+  name: Smiles
+  kind: aerea
+  bestFor: "Quem caça promoção: campanhas frequentes e parceiras internacionais."
+  source: https://www.smiles.com.br/
+  checkedAt: 2026-12-06
+- slug: azul-fidelidade
+  name: Azul Fidelidade
+  kind: aerea
+  bestFor: Quem mora em cidade atendida só pela Azul, comum no interior.
+  source: https://www.voeazul.com.br/
+  checkedAt: 2026-12-06
+- slug: livelo
+  name: Livelo
+  kind: banco
+  bestFor: Quem quer liberdade, os pontos vão para várias aéreas na hora certa.
+  source: https://www.livelo.com.br/
+  checkedAt: 2026-12-06
+- slug: esfera
+  name: Esfera
+  kind: banco
+  bestFor: Clientes do banco que querem transferir com bônus.
+  source: https://www.esfera.com.vc/
+  checkedAt: 2026-12-06
+- slug: all-accor
+  name: ALL Accor
+  kind: hotel
+  bestFor: Quem viaja a trabalho e quer pagar hotel com pontos.
+  source: https://all.accor.com/
+  checkedAt: 2026-12-06

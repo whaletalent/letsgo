@@ -1,8 +1,7 @@
 import Link from "next/link";
-import { withBase } from "@/lib/format";
 import { REPO_URL } from "@/lib/site";
 
-// `file` links point at files (feeds) or other sites: plain <a>, href as is.
+// `file` links point at other sites: plain <a>, href as is.
 type FooterLink = { label: string; href: string; file?: boolean };
 
 const columns: { title: string; links: FooterLink[] }[] = [
@@ -19,7 +18,7 @@ const columns: { title: string; links: FooterLink[] }[] = [
     title: "FERRAMENTAS",
     links: [
       { label: "Todas as ferramentas", href: "/ferramentas/" },
-      { label: "Feeds RSS", href: withBase("/rss.xml"), file: true },
+      { label: "Feeds RSS", href: "/#rss" },
     ],
   },
   {

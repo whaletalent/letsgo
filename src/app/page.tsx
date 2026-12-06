@@ -1,9 +1,67 @@
+import { BudgetExplorer } from "@/components/home/BudgetExplorer";
+import { CompensaCard } from "@/components/home/CompensaCard";
+import { Hero } from "@/components/home/Hero";
+import { HolidaysRail } from "@/components/home/HolidaysRail";
+import { Pillars } from "@/components/home/Pillars";
+import { Pipeline } from "@/components/home/Pipeline";
+import { RssBlock } from "@/components/home/RssBlock";
+import { SectionHead, WRAP } from "@/components/home/SectionHead";
+import { PostCard } from "@/components/PostCard";
+import { getPillars, getPosts } from "@/lib/content";
+import { getDestinations } from "@/lib/data";
+import { pillarName } from "@/lib/taxonomy";
+import Link from "next/link";
+
 export default function Home() {
+  const destinations = [...getDestinations()];
+  const pillars = getPillars();
+  const latest = getPosts().slice(0, 3);
+  const lisbon = destinations.find((d) => d.slug === "lisboa");
+
   return (
-    <main className="mx-auto max-w-[1320px] px-[clamp(16px,3vw,40px)] py-24">
-      <h1 className="serif rise text-[clamp(48px,8vw,120px)] leading-none">
-        lets<em>Go</em>
-      </h1>
+    <main>
+      <Hero lisbon={lisbon ?? null} />
+      <CompensaCard />
+      <BudgetExplorer destinations={destinations} />
+      <Pillars pillars={pillars} />
+      {latest.length > 0 ? (
+        <section id="blog" className={`${WRAP} pb-[clamp(72px,9vw,140px)]`}>
+          <SectionHead
+            eyebrow="Do blog"
+            title={
+              <>
+                Guias com <em className="text-sea">a conta aberta</em>.
+              </>
+            }
+            aside={
+              <Link href="/blog/" className="lnk text-base font-medium">
+                <span className="u">Ver todos os textos</span> →
+              </Link>
+            }
+          />
+          <div className="grid grid-cols-[repeat(auto-fill,minmax(300px,1fr))] gap-x-5 gap-y-8">
+            {latest.map((p) => (
+              <PostCard
+                key={p.slug}
+                pillarName={pillarName(p.pillar)}
+                post={{
+                  slug: p.slug,
+                  title: p.title,
+                  description: p.description,
+                  pillar: p.pillar,
+                  format: p.format,
+                  date: p.date,
+                  readingMinutes: p.readingMinutes,
+                  url: p.url,
+                }}
+              />
+            ))}
+          </div>
+        </section>
+      ) : null}
+      <Pipeline />
+      <HolidaysRail />
+      <RssBlock />
     </main>
   );
 }

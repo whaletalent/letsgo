@@ -1,5 +1,5 @@
 import { defineCollection, defineConfig, s } from "velite";
-import { FORMAT_SLUGS, PILLAR_SLUGS } from "./src/lib/taxonomy";
+import { FORMAT_SLUGS, LEVEL_SLUGS, PILLAR_SLUGS } from "./src/lib/taxonomy";
 
 const fields = {
   title: s.string().min(10).max(90),
@@ -8,6 +8,7 @@ const fields = {
   updated: s.isodate().optional(),
   pillar: s.enum(PILLAR_SLUGS),
   format: s.enum(FORMAT_SLUGS),
+  level: s.enum(LEVEL_SLUGS).optional(),
   cidades: s.array(s.string()).min(1),
   summary: s
     .array(s.object({ label: s.string(), value: s.string() }))

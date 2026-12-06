@@ -1,0 +1,177 @@
+# Destinations. ALL values are estimates (verified: false), shown as "estimativa" in the UI.
+# milesFrom: base miles x origin factor (canvas Main), rounded to 500, per origin IATA.
+# cashFrom: R$ per person for `days` days, WITHOUT airfare (canvas Destinos 'w' for 7 days).
+# iata: public airport/metro code of the destination, used by the daily price job.
+# TODO verify: miles against the Smiles/LATAM Pass award charts; cash against real costs.
+- slug: lencois-maranhenses
+  iata: SLZ
+  name: Lençóis Maranhenses
+  region: Brasil
+  style: [natureza]
+  days: 7
+  milesFrom:
+    BEL: 11000
+    MAO: 12500
+    SLZ: 10500
+  cashFrom: 2400
+  verified: false
+  source: https://www.smiles.com.br/
+  checkedAt: 2026-12-06
+- slug: jericoacoara
+  iata: JJD
+  name: Jericoacoara
+  region: Brasil
+  style: [praia]
+  days: 7
+  milesFrom:
+    BEL: 12000
+    MAO: 14000
+    SLZ: 11500
+  cashFrom: 2900
+  verified: false
+  source: https://www.smiles.com.br/
+  checkedAt: 2026-12-06
+- slug: chapada-dos-veadeiros
+  iata: BSB
+  name: Chapada dos Veadeiros
+  region: Brasil
+  style: [natureza]
+  days: 7
+  milesFrom:
+    BEL: 13500
+    MAO: 15500
+    SLZ: 13000
+  cashFrom: 2100
+  verified: false
+  source: https://www.smiles.com.br/
+  checkedAt: 2026-12-06
+- slug: florianopolis
+  iata: FLN
+  name: Florianópolis
+  region: Brasil
+  style: [praia, cidade]
+  days: 7
+  milesFrom:
+    BEL: 15000
+    MAO: 17000
+    SLZ: 14500
+  cashFrom: 3000
+  # TODO verify: cashFrom not on the Destinos canvas, rough estimate
+  verified: false
+  source: https://www.smiles.com.br/
+  checkedAt: 2026-12-06
+- slug: bonito
+  iata: CGR
+  name: Bonito
+  region: Brasil
+  style: [natureza]
+  days: 7
+  milesFrom:
+    BEL: 17000
+    MAO: 19500
+    SLZ: 16500
+  cashFrom: 3600
+  verified: false
+  source: https://www.smiles.com.br/
+  checkedAt: 2026-12-06
+- slug: buenos-aires
+  iata: BUE
+  name: Buenos Aires
+  region: América do Sul
+  style: [cidade]
+  days: 7
+  milesFrom:
+    BEL: 24000
+    MAO: 27500
+    SLZ: 23500
+  cashFrom: 3300
+  verified: false
+  source: https://www.smiles.com.br/
+  checkedAt: 2026-12-06
+- slug: santiago
+  iata: SCL
+  name: Santiago
+  region: América do Sul
+  style: [cidade]
+  days: 7
+  milesFrom:
+    BEL: 27000
+    MAO: 31000
+    SLZ: 26000
+  cashFrom: 3800
+  verified: false
+  source: https://www.smiles.com.br/
+  checkedAt: 2026-12-06
+- slug: fernando-de-noronha
+  iata: FEN
+  name: Fernando de Noronha
+  region: Brasil
+  style: [praia, natureza]
+  days: 7
+  milesFrom:
+    BEL: 32000
+    MAO: 37000
+    SLZ: 31000
+  cashFrom: 4200
+  # TODO verify: cashFrom not on the Destinos canvas, rough estimate
+  verified: false
+  source: https://www.smiles.com.br/
+  checkedAt: 2026-12-06
+- slug: cartagena
+  iata: CTG
+  name: Cartagena
+  region: América do Sul
+  style: [cidade, praia]
+  days: 7
+  milesFrom:
+    BEL: 38000
+    MAO: 43500
+    SLZ: 37000
+  cashFrom: 3900
+  # TODO verify: cashFrom not on the Destinos canvas, rough estimate
+  verified: false
+  source: https://www.smiles.com.br/
+  checkedAt: 2026-12-06
+- slug: lisboa
+  iata: LIS
+  name: Lisboa
+  region: Europa
+  style: [cidade]
+  days: 7
+  milesFrom:
+    BEL: 62000
+    MAO: 71500
+    SLZ: 60000
+  cashFrom: 5200
+  verified: false
+  source: https://www.smiles.com.br/
+  checkedAt: 2026-12-06
+- slug: madri
+  iata: MAD
+  name: Madri
+  region: Europa
+  style: [cidade]
+  days: 7
+  milesFrom:
+    BEL: 70000
+    MAO: 80500
+    SLZ: 68000
+  cashFrom: 5800
+  verified: false
+  source: https://www.smiles.com.br/
+  checkedAt: 2026-12-06
+- slug: nova-york
+  iata: NYC
+  name: Nova York
+  region: América do Norte
+  style: [cidade]
+  days: 7
+  milesFrom:
+    BEL: 76000
+    MAO: 87500
+    SLZ: 73500
+  cashFrom: 7400
+  # TODO verify: cashFrom not on the Destinos canvas, rough estimate
+  verified: false
+  source: https://www.smiles.com.br/
+  checkedAt: 2026-12-06

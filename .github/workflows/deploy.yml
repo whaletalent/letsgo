@@ -27,6 +27,27 @@ jobs:
           node-version-file: .nvmrc
           cache: npm
       - run: npm ci
+      # Fresh PTAX and route prices live on the `dados` branch (see data.yml).
+      # The repo is public, so no credentials are needed. Only a missing branch
+      # falls back to data/fallback/ (with a warning); any other failure fails
+      # the deploy instead of silently shipping stale data.
+      - name: Fetch generated data
+        run: |
+          code=0
+          git ls-remote --exit-code --heads origin dados >/dev/null || code=$?
+          case "$code" in
+            0)
+              git fetch origin dados
+              git checkout origin/dados -- data/generated
+              ;;
+            2)
+              echo "::warning::Branch dados does not exist yet; building with fallback data."
+              ;;
+            *)
+              echo "::error::Could not query the remote for dados (exit $code)."
+              exit 1
+              ;;
+          esac
       - id: pages
         uses: actions/configure-pages@v6
       - run: npm run build

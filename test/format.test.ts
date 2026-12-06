@@ -4,6 +4,7 @@ import {
   formatBRL,
   formatDate,
   formatMiles,
+  parseBRNumber,
   slugify,
   withBase,
 } from "../src/lib/format";
@@ -54,4 +55,50 @@ test("withBase passes absolute URLs, mailto links and anchors through untouched"
   assert.equal(withBase("http://x.com/a"), "http://x.com/a");
   assert.equal(withBase("mailto:oi@x.com"), "mailto:oi@x.com");
   assert.equal(withBase("#faq"), "#faq");
+});
+
+test("parseBRNumber reads pt-BR numbers", () => {
+  const ok: [string, number][] = [
+    ["1450", 1450],
+    ["1.450", 1450],
+    ["1.450,50", 1450.5],
+    ["1450,50", 1450.5],
+    ["99,90", 99.9],
+    [" 52.000 ", 52000],
+    ["1.234.567", 1234567],
+    ["0,5", 0.5],
+  ];
+  for (const [text, n] of ok) assert.equal(parseBRNumber(text), n, text);
+});
+
+test("parseBRNumber returns NaN for ambiguous or invalid input", () => {
+  for (const t of [
+    "",
+    "  ",
+    "abc",
+    "1,2,3",
+    "1.45",
+    "1.4500",
+    "12a",
+    "-5",
+    "1,",
+    ",5",
+    "1.450,5,0",
+  ]) {
+    assert.ok(Number.isNaN(parseBRNumber(t)), t);
+  }
+});
+
+test("countWord spells 1-10 in pt-BR and falls back to digits", async () => {
+  const { countWord } = await import("../src/lib/format");
+  assert.equal(countWord(4), "Quatro");
+  assert.equal(countWord(1), "Um");
+  assert.equal(countWord(10), "Dez");
+  assert.equal(countWord(11), "11");
+  assert.equal(countWord(0), "0");
+});
+
+test("INT formats integers with pt-BR grouping", async () => {
+  const { INT } = await import("../src/lib/format");
+  assert.equal(INT.format(38000), "38.000");
 });

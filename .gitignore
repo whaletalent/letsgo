@@ -37,3 +37,6 @@ next-env.d.ts
 playwright-report/
 test-results/
 .next-e2e/
+
+# CI writes data/generated/ on the dados branch; nothing there is committed
+data/generated/
