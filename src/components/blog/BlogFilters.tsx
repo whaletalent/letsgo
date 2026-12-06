@@ -4,6 +4,7 @@ import { useMemo, useState } from "react";
 import { Button } from "../Button";
 import { Chip } from "../Chip";
 import { PostCard } from "../PostCard";
+import { Search } from "../Search";
 import {
   FORMAT_NAMES,
   filterPosts,
@@ -74,6 +75,7 @@ export function BlogFilters({
               onChange={(e) => set({ q: e.target.value })}
               className="h-14 rounded-full border border-ink/10 bg-white px-5 text-base text-ink outline-none focus-visible:ring-2 focus-visible:ring-sea"
             />
+            <Search query={f.q} />
           </div>
         </div>
         <div

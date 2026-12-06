@@ -1,0 +1,32 @@
+name: Sugestão de leitor
+description: Sugira uma pauta ou aponte uma correção. O repositório é público, não inclua dados pessoais.
+title: "Sugestão: "
+labels: ["sugestao-leitor"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Esta issue é pública. Não cole nome, CPF, localizador de reserva nem print de comprovante.
+  - type: dropdown
+    id: tipo
+    attributes:
+      label: Tipo
+      options:
+        - pauta
+        - correção
+    validations:
+      required: true
+  - type: textarea
+    id: pergunta
+    attributes:
+      label: Pergunta ou página
+      description: Para uma pauta, a pergunta que você quer ver respondida. Para uma correção, a página e o que está errado.
+    validations:
+      required: true
+  - type: input
+    id: fonte
+    attributes:
+      label: Fonte, se tiver
+      description: Link da tabela do programa, da companhia ou da notícia.
+    validations:
+      required: false

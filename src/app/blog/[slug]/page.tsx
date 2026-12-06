@@ -84,7 +84,10 @@ export default async function PostPage({ params }: Props) {
             {format}
           </span>
         </div>
-        <h1 className="serif rise text-[clamp(44px,6.4vw,96px)] leading-[0.94] [animation-delay:120ms]">
+        <h1
+          data-pagefind-meta="title"
+          className="serif rise text-[clamp(44px,6.4vw,96px)] leading-[0.94] [animation-delay:120ms]"
+        >
           {post.title}
         </h1>
         <p className="rise max-w-[52ch] text-[clamp(18px,1.6vw,22px)] leading-normal text-muted [animation-delay:180ms]">
@@ -130,7 +133,10 @@ export default async function PostPage({ params }: Props) {
             <Toc items={toc} />
           </aside>
         )}
-        <article className="min-w-0 max-w-[720px] flex-[1_1_560px] text-[19px] leading-[1.7] text-[#22302E]">
+        <article
+          data-pagefind-body
+          className="min-w-0 max-w-[720px] flex-[1_1_560px] text-[19px] leading-[1.7] text-[#22302E]"
+        >
           <MDXContent code={post.body} />
           {post.process && <ProcessCard process={post.process} />}
           <Sources sources={post.sources} />
