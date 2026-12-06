@@ -5,10 +5,12 @@ import { suggestionIssueUrl, type SuggestionKind } from "@/lib/issue-url";
 
 const COPY = {
   pauta: {
+    heading: "Sugira uma pauta.",
     a: ["A pergunta", "Dá para ir a Santiago com 30 mil milhas?"],
     b: ["Fonte, se tiver", "link da tabela do programa"],
   },
   correcao: {
+    heading: "Aponte uma correção.",
     a: ["Página", "/blog/guia-jericoacoara/"],
     b: ["O que está errado", "o preço do transfer mudou"],
   },
@@ -26,7 +28,8 @@ const FIELD =
 // site and nothing the reader types is stored.
 export function SuggestionForm() {
   const [kind, setKind] = useState<SuggestionKind>("pauta");
-  const [opened, setOpened] = useState(false);
+  // The issue URL once submitted, and whether the browser blocked the new tab.
+  const [opened, setOpened] = useState<{ url: string; blocked: boolean }>();
   const copy = COPY[kind];
 
   function onSubmit(e: FormEvent<HTMLFormElement>) {
@@ -36,8 +39,11 @@ export function SuggestionForm() {
       a: String(data.get("a") ?? ""),
       b: String(data.get("b") ?? ""),
     });
-    window.open(url, "_blank", "noopener");
-    setOpened(true);
+    // No "noopener" feature: with it window.open always returns null, and null
+    // must mean "blocked" here. The opener is cut by hand instead.
+    const tab = window.open(url, "_blank");
+    if (tab) tab.opener = null;
+    setOpened({ url, blocked: tab === null });
   }
 
   return (
@@ -48,12 +54,12 @@ export function SuggestionForm() {
             Leitores entram pelo GitHub
           </p>
           <h2 className="serif text-[clamp(40px,5vw,72px)] leading-[0.95]">
-            Sugira uma pauta.
+            {copy.heading}
           </h2>
         </div>
         <div
           role="group"
-          aria-label="Tipo de relato"
+          aria-label="Tipo de sugestão"
           className="flex rounded-full bg-sand p-1"
         >
           {KINDS.map(([id, label]) => (
@@ -134,8 +140,26 @@ export function SuggestionForm() {
           Abrir issue no GitHub
         </button>
         <p role="status" className="text-[15px] text-muted">
-          {opened &&
-            "O GitHub abriu em outra aba com o texto pronto. Falta só enviar por lá."}
+          {opened && !opened.blocked && (
+            <>
+              O GitHub abriu em outra aba com o texto pronto. Falta só enviar
+              por lá.
+            </>
+          )}
+          {opened?.blocked && (
+            <>
+              O navegador bloqueou a nova aba.{" "}
+              <a
+                href={opened.url}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="font-semibold text-sea underline"
+              >
+                Abra a issue no GitHub por este link
+              </a>
+              : o texto já vai preenchido.
+            </>
+          )}
         </p>
       </form>
     </div>
