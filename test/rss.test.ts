@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { afterEach, beforeEach, test } from "node:test";
 import { XMLParser } from "fast-xml-parser";
 import { filterByCity } from "../src/lib/content";
-import { buildFeed, cityFeed } from "../src/lib/rss";
+import { CITIES, buildFeed, cityFeed } from "../src/lib/rss";
 
 const originalBasePath = process.env.NEXT_PUBLIC_BASE_PATH;
 
@@ -97,4 +97,16 @@ test("filterByCity keeps todas and the city, drops other cities", () => {
 
 test("cityFeed produces a parseable feed", () => {
   assert.equal(parse(cityFeed("belem")).rss.channel.language, "pt-BR");
+});
+
+test("cityFeed titles the channel with the city display name", () => {
+  assert.equal(
+    parse(cityFeed("sao-luis")).rss.channel.title,
+    "letsGo: saindo de São Luís",
+  );
+});
+
+test("CITIES lists the 12 city slugs from the data layer", () => {
+  assert.equal(CITIES.length, 12);
+  assert.ok(CITIES.includes("sao-luis"));
 });

@@ -1,0 +1,7 @@
+{
+  "rate": 5.35,
+  "date": "2026-12-04",
+  "source": "https://www.bcb.gov.br/estabilidadefinanceira/historicocotacoes",
+  "note": "Fallback PTAX sell rate (BCB). Placeholder estimate, not confirmed against the BCB series; used only when data/generated/ptax.json is absent.",
+  "verified": false
+}
