@@ -47,11 +47,16 @@ export function editedAfterApproval(
 ): boolean {
   if (!approvedAt) return true;
   const at = Date.parse(approvedAt);
-  if (lastEditedAt && Date.parse(lastEditedAt) > at) return true;
-  return events.some(
-    (e) =>
-      e.event === "renamed" && (!e.created_at || Date.parse(e.created_at) > at),
-  );
+  if (Number.isNaN(at)) return true;
+  if (lastEditedAt) {
+    const edited = Date.parse(lastEditedAt);
+    if (Number.isNaN(edited) || edited > at) return true;
+  }
+  return events.some((e) => {
+    if (e.event !== "renamed") return false;
+    const when = Date.parse(e.created_at ?? "");
+    return Number.isNaN(when) || when > at;
+  });
 }
 
 function lastEditedAt(repo: string, number: number): string | null {

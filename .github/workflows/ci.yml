@@ -77,11 +77,13 @@ jobs:
         uses: actions/setup-node@v7
         with:
           node-version-file: .nvmrc
-          cache: npm
+      # No PR code runs here: no npm ci, no npx. The guard is read from the
+      # base revision and run by plain Node (built-in type stripping).
       - if: steps.agent.outputs.enforce == 'true'
-        run: npm ci
-      - if: steps.agent.outputs.enforce == 'true'
-        run: npx tsx scripts/guards/check-paths.ts "origin/$BASE_REF"
+        run: |
+          set -euo pipefail
+          git show "origin/$BASE_REF:scripts/guards/check-paths.ts" > "$RUNNER_TEMP/check-paths.ts"
+          node "$RUNNER_TEMP/check-paths.ts" "origin/$BASE_REF"
         env:
           BASE_REF: ${{ github.base_ref }}
 

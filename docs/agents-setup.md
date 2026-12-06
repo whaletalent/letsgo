@@ -18,6 +18,10 @@ requests do not come from a personal account.
    - Issues: **Read and write**
    - Pull requests: **Read and write**
    - Metadata: **Read-only** (GitHub sets this by default)
+   - **Do NOT grant "Workflows".** Without it GitHub rejects any push from the
+     bot that touches `.github/workflows/`. This matters because the `check-paths`
+     job's workflow file comes from the PR itself under `pull_request`, so the
+     permission is what keeps an agent from editing the guard's own workflow.
 5. **Where can this GitHub App be installed?** choose **Only on this account**.
 6. Click **Create GitHub App**.
 7. On the app page, under **Private keys**, click **Generate a private key**.
@@ -26,6 +30,10 @@ requests do not come from a personal account.
 9. In the left menu, click **Install App**, then install `letsgo-bot` on the
    `whaletalent` account, and select **Only select repositories**: `whaletalent/letsgo`.
    Do not install it on any other repository.
+
+Also keep `.github/CODEOWNERS` in place: it asks the owner (`@whaletalent`) to
+review any change under `.github/` and `scripts/`. Turn on "Require review from
+Code Owners" in the ruleset when you want that enforced.
 
 ## 2. Store the App secrets
 

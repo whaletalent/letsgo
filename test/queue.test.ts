@@ -95,3 +95,22 @@ test("editedAfterApproval flags renames and later body edits", () => {
     false,
   );
 });
+
+test("editedAfterApproval fails closed on unparseable timestamps", () => {
+  const ok = "2027-01-02T10:00:00Z";
+  const labeled = { event: "labeled", created_at: ok };
+  assert.equal(editedAfterApproval([labeled], "garbage", null), true);
+  assert.equal(editedAfterApproval([labeled], ok, "garbage"), true);
+  assert.equal(
+    editedAfterApproval(
+      [labeled, { event: "renamed", created_at: "x" }],
+      ok,
+      null,
+    ),
+    true,
+  );
+  assert.equal(
+    editedAfterApproval([labeled, { event: "renamed" }], ok, null),
+    true,
+  );
+});

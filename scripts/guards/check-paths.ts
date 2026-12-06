@@ -1,5 +1,7 @@
 // Prints the changed files an agent PR may not touch and exits 1 if any.
 // Files come from `git diff --name-only <base>...HEAD` or, with `-`, stdin.
+// Self-contained on purpose: CI runs this single file from the base revision
+// with plain Node, so it may import node built-ins only.
 import { execFileSync } from "node:child_process";
 import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
