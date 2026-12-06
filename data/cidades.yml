@@ -1,4 +1,4 @@
-# Origin cities, from the Origem canvas (the 12 in the home marquee). Names/IATA codes are public facts.
+# Origin cities, from the Origem canvas (three for now; the list will be rethought). Names/IATA codes are public facts.
 - slug: belem
   name: Belém
   iata: BEL
@@ -15,59 +15,5 @@
   name: São Luís
   iata: SLZ
   region: Nordeste
-  source: https://www.ibge.gov.br/cidades-e-estados
-  checkedAt: 2026-12-06
-- slug: recife
-  name: Recife
-  iata: REC
-  region: Nordeste
-  source: https://www.ibge.gov.br/cidades-e-estados
-  checkedAt: 2026-12-06
-- slug: cuiaba
-  name: Cuiabá
-  iata: CGB
-  region: Centro-Oeste
-  source: https://www.ibge.gov.br/cidades-e-estados
-  checkedAt: 2026-12-06
-- slug: porto-velho
-  name: Porto Velho
-  iata: PVH
-  region: Norte
-  source: https://www.ibge.gov.br/cidades-e-estados
-  checkedAt: 2026-12-06
-- slug: natal
-  name: Natal
-  iata: NAT
-  region: Nordeste
-  source: https://www.ibge.gov.br/cidades-e-estados
-  checkedAt: 2026-12-06
-- slug: goiania
-  name: Goiânia
-  iata: GYN
-  region: Centro-Oeste
-  source: https://www.ibge.gov.br/cidades-e-estados
-  checkedAt: 2026-12-06
-- slug: teresina
-  name: Teresina
-  iata: THE
-  region: Nordeste
-  source: https://www.ibge.gov.br/cidades-e-estados
-  checkedAt: 2026-12-06
-- slug: macapa
-  name: Macapá
-  iata: MCP
-  region: Norte
-  source: https://www.ibge.gov.br/cidades-e-estados
-  checkedAt: 2026-12-06
-- slug: campo-grande
-  name: Campo Grande
-  iata: CGR
-  region: Centro-Oeste
-  source: https://www.ibge.gov.br/cidades-e-estados
-  checkedAt: 2026-12-06
-- slug: rio-branco
-  name: Rio Branco
-  iata: RBR
-  region: Norte
   source: https://www.ibge.gov.br/cidades-e-estados
   checkedAt: 2026-12-06

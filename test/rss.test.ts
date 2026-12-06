@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { afterEach, beforeEach, test } from "node:test";
 import { XMLParser } from "fast-xml-parser";
+import { getCities } from "../src/lib/data";
 import { filterByCity } from "../src/lib/content";
 import { CITIES, buildFeed, cityFeed } from "../src/lib/rss";
 
@@ -106,7 +107,11 @@ test("cityFeed titles the channel with the city display name", () => {
   );
 });
 
-test("CITIES lists the 12 city slugs from the data layer", () => {
-  assert.equal(CITIES.length, 12);
+test("CITIES lists the city slugs from the data layer", () => {
+  assert.deepEqual(
+    CITIES,
+    getCities().map((c) => c.slug),
+  );
+  assert.ok(CITIES.includes("belem"));
   assert.ok(CITIES.includes("sao-luis"));
 });

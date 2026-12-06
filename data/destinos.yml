@@ -11,15 +11,6 @@
     BEL: 11000
     MAO: 12500
     SLZ: 10500
-    REC: 10000
-    CGB: 11500
-    PVH: 13000
-    NAT: 10000
-    GYN: 10500
-    THE: 11000
-    MCP: 13000
-    CGR: 11500
-    RBR: 14000
   cashFrom: 2400
   verified: false
   source: https://www.smiles.com.br/
@@ -33,15 +24,6 @@
     BEL: 12000
     MAO: 14000
     SLZ: 11500
-    REC: 11000
-    CGB: 12500
-    PVH: 14500
-    NAT: 11000
-    GYN: 11500
-    THE: 12000
-    MCP: 14000
-    CGR: 12500
-    RBR: 15000
   cashFrom: 2900
   verified: false
   source: https://www.smiles.com.br/
@@ -55,15 +37,6 @@
     BEL: 13500
     MAO: 15500
     SLZ: 13000
-    REC: 12000
-    CGB: 14000
-    PVH: 16000
-    NAT: 12500
-    GYN: 13000
-    THE: 14000
-    MCP: 16000
-    CGR: 14000
-    RBR: 17000
   cashFrom: 2100
   verified: false
   source: https://www.smiles.com.br/
@@ -77,15 +50,6 @@
     BEL: 15000
     MAO: 17000
     SLZ: 14500
-    REC: 13500
-    CGB: 16000
-    PVH: 18000
-    NAT: 14000
-    GYN: 14000
-    THE: 15500
-    MCP: 17500
-    CGR: 15500
-    RBR: 19000
   cashFrom: 3000
   # TODO verify: cashFrom not on the Destinos canvas, rough estimate
   verified: false
@@ -100,15 +64,6 @@
     BEL: 17000
     MAO: 19500
     SLZ: 16500
-    REC: 15500
-    CGB: 18000
-    PVH: 20500
-    NAT: 16000
-    GYN: 16000
-    THE: 17500
-    MCP: 20000
-    CGR: 17500
-    RBR: 21000
   cashFrom: 3600
   verified: false
   source: https://www.smiles.com.br/
@@ -122,15 +77,6 @@
     BEL: 24000
     MAO: 27500
     SLZ: 23500
-    REC: 21500
-    CGB: 25000
-    PVH: 29000
-    NAT: 22500
-    GYN: 23000
-    THE: 24500
-    MCP: 28500
-    CGR: 25000
-    RBR: 30000
   cashFrom: 3300
   verified: false
   source: https://www.smiles.com.br/
@@ -144,15 +90,6 @@
     BEL: 27000
     MAO: 31000
     SLZ: 26000
-    REC: 24500
-    CGB: 28500
-    PVH: 32500
-    NAT: 25000
-    GYN: 25500
-    THE: 27500
-    MCP: 32000
-    CGR: 28000
-    RBR: 34000
   cashFrom: 3800
   verified: false
   source: https://www.smiles.com.br/
@@ -166,15 +103,6 @@
     BEL: 32000
     MAO: 37000
     SLZ: 31000
-    REC: 29000
-    CGB: 33500
-    PVH: 38500
-    NAT: 30000
-    GYN: 30500
-    THE: 32500
-    MCP: 38000
-    CGR: 33500
-    RBR: 40000
   cashFrom: 4200
   # TODO verify: cashFrom not on the Destinos canvas, rough estimate
   verified: false
@@ -189,15 +117,6 @@
     BEL: 38000
     MAO: 43500
     SLZ: 37000
-    REC: 34000
-    CGB: 40000
-    PVH: 45500
-    NAT: 35500
-    GYN: 36000
-    THE: 39000
-    MCP: 45000
-    CGR: 39500
-    RBR: 47500
   cashFrom: 3900
   # TODO verify: cashFrom not on the Destinos canvas, rough estimate
   verified: false
@@ -212,15 +131,6 @@
     BEL: 62000
     MAO: 71500
     SLZ: 60000
-    REC: 56000
-    CGB: 65000
-    PVH: 74500
-    NAT: 57500
-    GYN: 59000
-    THE: 63000
-    MCP: 73000
-    CGR: 64500
-    RBR: 77500
   cashFrom: 5200
   verified: false
   source: https://www.smiles.com.br/
@@ -234,15 +144,6 @@
     BEL: 70000
     MAO: 80500
     SLZ: 68000
-    REC: 63000
-    CGB: 73500
-    PVH: 84000
-    NAT: 65000
-    GYN: 66500
-    THE: 71500
-    MCP: 82500
-    CGR: 73000
-    RBR: 87500
   cashFrom: 5800
   verified: false
   source: https://www.smiles.com.br/
@@ -256,15 +157,6 @@
     BEL: 76000
     MAO: 87500
     SLZ: 73500
-    REC: 68500
-    CGB: 80000
-    PVH: 91000
-    NAT: 70500
-    GYN: 72000
-    THE: 77500
-    MCP: 89500
-    CGR: 79000
-    RBR: 95000
   cashFrom: 7400
   # TODO verify: cashFrom not on the Destinos canvas, rough estimate
   verified: false
