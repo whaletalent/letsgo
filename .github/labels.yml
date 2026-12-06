@@ -1,0 +1,22 @@
+# Workflow labels for letsGo. Synced to GitHub by scripts/sync-labels.ts.
+- name: pauta-proposta
+  color: "#F6C453"
+  description: Pauta proposta por um agente, aguardando aprovação
+- name: aprovada
+  color: "#0F6E6A"
+  description: Pauta aprovada para redação
+- name: em-redacao
+  color: "#4FB3A9"
+  description: Artigo em redação pelo agente
+- name: checado
+  color: "#DCEDE8"
+  description: Artigo revisado e checado pelo agente
+- name: sugestao-leitor
+  color: "#E9E4DB"
+  description: Sugestão enviada por um leitor
+- name: relatorio
+  color: "#10201F"
+  description: Relatório gerado pelo agente
+- name: agente
+  color: "#F2603F"
+  description: Issue ou PR criado ou gerenciado por um agente
