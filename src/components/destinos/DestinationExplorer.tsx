@@ -5,6 +5,7 @@ import { useCity } from "@/components/city/CityProvider";
 import { Chip } from "@/components/Chip";
 import { Placeholder } from "@/components/Placeholder";
 import { Button } from "@/components/Button";
+import { SaveButton } from "@/components/SaveButton";
 import { reachable } from "@/lib/calc/budget";
 import type { Destination } from "@/lib/data";
 import { verifiedLabel } from "@/components/tools/fields";
@@ -141,7 +142,15 @@ export function DestinationExplorer({
         >
           {shown.map((d) => (
             <li key={d.slug} className="flex flex-col gap-3.5">
-              <Placeholder label={`Foto · ${d.name}`} decorative />
+              <div className="relative">
+                <Placeholder label={`Foto · ${d.name}`} decorative />
+                <SaveButton
+                  kind="destino"
+                  slug={d.slug}
+                  title={d.name}
+                  corner
+                />
+              </div>
               <div>
                 <h2 className="text-[19px] font-semibold tracking-[-0.01em]">
                   {d.name}

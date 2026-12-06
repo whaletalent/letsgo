@@ -63,7 +63,9 @@ test.describe("origin city", () => {
     );
     await page.goto("/");
     await expect(
-      page.getByRole("button", { name: "Saindo de Belém" }),
+      page
+        .getByRole("navigation", { name: "Principal" })
+        .getByRole("button", { name: "Saindo de Belém" }),
     ).toBeVisible();
   });
 
