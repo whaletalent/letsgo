@@ -1,1 +1,33 @@
 .superpowers/
+# dependencies
+node_modules/
+
+# build output
+dist/
+build/
+.vite/
+*.tsbuildinfo
+
+# tests
+coverage/
+
+# env: never commit real values
+.env
+.env.*
+!.env.example
+
+# logs
+*.log
+npm-debug.log*
+
+# editor / OS
+.DS_Store
+.idea/
+.vscode/*
+!.vscode/extensions.json
+
+# next
+.next/
+out/
+next-env.d.ts
+.velite/
