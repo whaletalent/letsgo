@@ -62,7 +62,11 @@ export default async function CityPage({ params }: Props) {
         <h2 className={`${h2} mb-8`}>
           As rotas que <em className="text-sea">mais caem</em>.
         </h2>
-        <RoutesTable originIata={city.iata} routes={routes} />
+        <RoutesTable
+          originIata={city.iata}
+          routes={routes}
+          today={new Date().toISOString().slice(0, 10)}
+        />
       </section>
 
       <section

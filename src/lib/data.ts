@@ -50,6 +50,7 @@ const milheiroSchema = z
 const destinationSchema = z
   .object({
     slug: z.string().min(1),
+    iata: iata.optional(),
     name: z.string().min(1),
     region: z.enum(["Brasil", "América do Sul", "Europa", "América do Norte"]),
     style: z.array(z.enum(["praia", "natureza", "cidade", "cultura"])).min(1),

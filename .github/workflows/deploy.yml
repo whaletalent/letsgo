@@ -27,6 +27,12 @@ jobs:
           node-version-file: .nvmrc
           cache: npm
       - run: npm ci
+      # Fresh PTAX and route prices live on the `dados` branch (see data.yml).
+      # The repo is public, so this works without credentials. A missing
+      # branch or folder is fine: the build falls back to data/fallback/.
+      # The files are only checked out, never committed.
+      - name: Fetch generated data
+        run: git fetch origin dados && git checkout origin/dados -- data/generated || echo "No generated data, using fallback."
       - id: pages
         uses: actions/configure-pages@v6
       - run: npm run build

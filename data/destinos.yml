@@ -1,8 +1,10 @@
 # Destinations. ALL values are estimates (verified: false), shown as "estimativa" in the UI.
 # milesFrom: base miles x origin factor (canvas Main), rounded to 500, per origin IATA.
 # cashFrom: R$ per person for `days` days, WITHOUT airfare (canvas Destinos 'w' for 7 days).
+# iata: public airport/metro code of the destination, used by the daily price job.
 # TODO verify: miles against the Smiles/LATAM Pass award charts; cash against real costs.
 - slug: lencois-maranhenses
+  iata: SLZ
   name: Lençóis Maranhenses
   region: Brasil
   style: [natureza]
@@ -16,6 +18,7 @@
   source: https://www.smiles.com.br/
   checkedAt: 2026-12-06
 - slug: jericoacoara
+  iata: JJD
   name: Jericoacoara
   region: Brasil
   style: [praia]
@@ -29,6 +32,7 @@
   source: https://www.smiles.com.br/
   checkedAt: 2026-12-06
 - slug: chapada-dos-veadeiros
+  iata: BSB
   name: Chapada dos Veadeiros
   region: Brasil
   style: [natureza]
@@ -42,6 +46,7 @@
   source: https://www.smiles.com.br/
   checkedAt: 2026-12-06
 - slug: florianopolis
+  iata: FLN
   name: Florianópolis
   region: Brasil
   style: [praia, cidade]
@@ -56,6 +61,7 @@
   source: https://www.smiles.com.br/
   checkedAt: 2026-12-06
 - slug: bonito
+  iata: CGR
   name: Bonito
   region: Brasil
   style: [natureza]
@@ -69,6 +75,7 @@
   source: https://www.smiles.com.br/
   checkedAt: 2026-12-06
 - slug: buenos-aires
+  iata: EZE
   name: Buenos Aires
   region: América do Sul
   style: [cidade]
@@ -82,6 +89,7 @@
   source: https://www.smiles.com.br/
   checkedAt: 2026-12-06
 - slug: santiago
+  iata: SCL
   name: Santiago
   region: América do Sul
   style: [cidade]
@@ -95,6 +103,7 @@
   source: https://www.smiles.com.br/
   checkedAt: 2026-12-06
 - slug: fernando-de-noronha
+  iata: FEN
   name: Fernando de Noronha
   region: Brasil
   style: [praia, natureza]
@@ -109,6 +118,7 @@
   source: https://www.smiles.com.br/
   checkedAt: 2026-12-06
 - slug: cartagena
+  iata: CTG
   name: Cartagena
   region: América do Sul
   style: [cidade, praia]
@@ -123,6 +133,7 @@
   source: https://www.smiles.com.br/
   checkedAt: 2026-12-06
 - slug: lisboa
+  iata: LIS
   name: Lisboa
   region: Europa
   style: [cidade]
@@ -136,6 +147,7 @@
   source: https://www.smiles.com.br/
   checkedAt: 2026-12-06
 - slug: madri
+  iata: MAD
   name: Madri
   region: Europa
   style: [cidade]
@@ -149,6 +161,7 @@
   source: https://www.smiles.com.br/
   checkedAt: 2026-12-06
 - slug: nova-york
+  iata: NYC
   name: Nova York
   region: América do Norte
   style: [cidade]
