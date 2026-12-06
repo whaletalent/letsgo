@@ -4,6 +4,7 @@
   "private": true,
   "type": "module",
   "scripts": {
+    "predev": "velite build --strict",
     "dev": "next dev",
     "build": "velite build --strict && next build",
     "lint": "eslint .",

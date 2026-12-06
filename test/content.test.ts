@@ -63,6 +63,8 @@ test("velite build fails naming the file and field of an invalid post", () => {
     assert.notEqual(res.status, 0);
     assert.match(output, /bad\.mdx/);
     assert.match(output, /description/);
+    assert.match(output, /sem-fontes\.mdx/);
+    assert.match(output, /sources/);
   } finally {
     rmSync(out, { recursive: true, force: true });
   }
