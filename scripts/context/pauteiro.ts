@@ -5,6 +5,7 @@
 import { execFileSync } from "node:child_process";
 import { mkdirSync, writeFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
+import { truncate } from "../lib/text";
 import type { Holiday } from "../../src/lib/calc/holidays";
 import type { StaleItem } from "./stale-data";
 
@@ -12,7 +13,7 @@ export const MAX_BODY = 1500;
 const MAX_TITLE = 200;
 
 const untrusted = (text: string, max: number) => ({
-  untrusted_reader_text: text.slice(0, max),
+  untrusted_reader_text: truncate(text, max),
 });
 
 export function pauteiroPack(input: {

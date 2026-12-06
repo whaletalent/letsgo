@@ -7,6 +7,7 @@ export type StaleItem = {
   id: string;
   checkedAt: string;
   ageDays: number;
+  reason?: string;
 };
 
 const DAY_MS = 24 * 60 * 60 * 1000;
@@ -17,12 +18,19 @@ export function staleItems(
   todayUTC: string,
   maxDays = 90,
 ): StaleItem[] {
-  return items
-    .map((i) => ({
-      ...i,
-      ageDays: Math.round((day(todayUTC) - day(i.checkedAt)) / DAY_MS),
-    }))
-    .filter((i) => i.ageDays > maxDays);
+  const today = day(todayUTC);
+  const out: StaleItem[] = [];
+  for (const i of items) {
+    const ms = day(i.checkedAt);
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(i.checkedAt) || Number.isNaN(ms)) {
+      // A malformed date is never silently dropped: it needs a human.
+      out.push({ ...i, ageDays: Infinity, reason: "invalid checkedAt" });
+      continue;
+    }
+    const ageDays = Math.round((today - ms) / DAY_MS);
+    if (ageDays > maxDays) out.push({ ...i, ageDays });
+  }
+  return out;
 }
 
 /** Every dated item from the validated data layer. */
