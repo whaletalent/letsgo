@@ -40,3 +40,4 @@ test-results/
 
 # CI writes data/generated/ on the dados branch; nothing there is committed
 data/generated/
+.agent/
