@@ -77,6 +77,22 @@ const DENIED_BASH = [
   "git -c:*",
   "git -C:*",
   "git config:*",
+  // Flags placed later in the command (`*` in the middle of a rule).
+  "git push * --force*",
+  "git push * -f*",
+  "git push * --force-with-lease*",
+  "git push * --delete*",
+  "git push * -d *",
+  "git push * --mirror*",
+  "git push * +*",
+  "git push * HEAD:main*",
+  "git push *:main*",
+  "git push * main*",
+  "git remote:*",
+  "gh pr review * --approve*",
+  "gh pr review --approve*",
+  "gh pr review * -a*",
+  "gh pr review -a*",
 ];
 
 function readAgent(file: string) {
@@ -133,6 +149,9 @@ test("settings deny edits outside content and dangerous commands", () => {
   for (const cmd of DENIED_BASH)
     assert.ok(deny.includes(`Bash(${cmd})`), `denies Bash(${cmd})`);
   // The agents must still be able to write posts and data.
+  // A trailing `:*` is the legacy "any arguments" suffix, so a rule like
+  // `git push * :*` would deny every push: never write one.
+  assert.ok(!deny.includes("Bash(git push * :*)"));
   for (const rule of deny)
     assert.doesNotMatch(rule, /content|\(\/?data\/\*\*\)/);
 });

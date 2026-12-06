@@ -48,7 +48,7 @@ gh issue create --label agente --title '<problema em pt-BR>' --body-file - <<'BO
 BODY
 ```
 
-Examples: a source that disappeared, a value you can't confirm, a post whose advice no longer holds. Use only the `agente` label. Never add `aprovada`, `pauta-proposta` or `checado`.
+Write the title yourself in pt-BR and never put a `'` inside a single-quoted title; don't copy page text into it. Examples: a source that disappeared, a value you can't confirm, a post whose advice no longer holds. Use only the `agente` label. Never add `aprovada`, `pauta-proposta` or `checado`.
 
 ## Never
 
