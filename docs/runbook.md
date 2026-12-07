@@ -93,16 +93,15 @@ check, commit to `dados`, deploy dispatch). First run:
 - [ ] Dispatch it: `gh workflow run promocoes.yml`, then `gh run watch`.
 - [ ] In `collect`, the "Install bubblewrap for the env scrub" and "Check the workspace after the agent" steps pass.
 - [ ] The `agent-output` artifact is uploaded and holds `promos.json` (the agent writes it to `.agent/promos.json`).
-- [ ] In `publish`, the "Validate and link-check the promos" step logs which items were dropped and why.
+- [ ] In `publish`, the "Validate and link-check the promos" step logs how many promos survived ("wrote N promo(s)"). Items that fail the link check are dropped silently: compare with `promos.json` in the artifact to see which. "no promo survived; nothing written" keeps the last good file; "invalid agent file" fails the job.
 - [ ] `dados` gets a `data: promos <date>` commit that touches only `data/generated/promocoes.json`.
-- [ ] The "Trigger a deploy" step runs only when that file changed. Run it twice: the second run with the same items must not dispatch a deploy.
+- [ ] The "Trigger a deploy" step runs only when that file changed. A second run on the same UTC day with the same surviving items commits nothing and dispatches no deploy; a run on a later day always rewrites `updatedAt`/`checkedAt`, so it commits and deploys whenever something survives.
 - [ ] After the deploy, the home shows the promo rail.
 
 Notes: the agent action runs with only `contents: read` in this workflow. That
 is unverified until this run, so if `collect` fails at the action's token
 setup, look there first. The schedule `0 11 */2 * *` fires on day 31 and again
-on day 1 (days of month, not a true 48 hours), so two runs in a row can happen
-at month end; the unchanged-file check makes the second one harmless.
+on day 1 (days of month, not a true 48 hours), so at month end it runs twice in a row: two commits and two deploys, no harm.
 
 To clear a bad promo, on the `dados` branch edit `data/generated/promocoes.json`
 and remove the item (or delete the file to hide the rail), commit and push, then
