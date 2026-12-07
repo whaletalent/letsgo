@@ -1,18 +1,18 @@
-// Publishes what an agent wrote to .agent/ once the agent has ended. The
-// agents run with a read-only GitHub token and write JSON files, never
-// commands; this script is the only thing that writes to GitHub.
+// Publishes what an agent wrote once the agent has ended. The agents run
+// with a read-only GitHub token and write JSON files, never commands; this
+// script is the only thing that writes to GitHub.
 //
-// Trusted by construction: the workflow copies this file, guards/check-paths.ts
-// and node_modules/zod to $RUNNER_TEMP before the agent starts and runs that
-// copy with plain node, so nothing the agent touched runs here. Model text is
-// data: it goes to the GitHub API inside JSON files and to git through
-// argument arrays, never through a shell. Everything is validated before the
-// first write, so a validation failure publishes nothing.
+// It runs in its own job on a fresh runner, from a trusted checkout of the
+// base: the agent job hands over only an artifact (the .agent/*.json files
+// and, for redator and manutencao, a git bundle of the agent's branch), which
+// is untrusted data. Model text goes to the GitHub API inside JSON files and
+// to git through argument arrays, never through a shell. Everything is
+// validated before the first write, so a validation failure publishes nothing.
 //
 // usage: publish.ts <pauteiro|redator|checador|manutencao>
-// env: GITHUB_REPOSITORY, GH_TOKEN (write-scoped), AGENT_DIR (default
-// .agent), ISSUE (redator), PR (checador), BASE_SHA and BASE_BRANCH
-// (redator, manutencao), GITHUB_SERVER_URL.
+// env: GITHUB_REPOSITORY, GH_TOKEN (write-scoped), AGENT_DIR (the downloaded
+// artifact), ISSUE (redator), PR (checador), BASE_BRANCH (redator,
+// manutencao), GITHUB_SERVER_URL. The base commit is the checkout's HEAD.
 import { execFileSync } from "node:child_process";
 import {
   appendFileSync,
@@ -48,6 +48,10 @@ function hasControl(text: string, keep = ""): boolean {
   return false;
 }
 
+// Model text could @mention anyone; a word joiner after @ keeps the text
+// readable but stops the notification.
+export const unmention = (text: string) => text.replaceAll("@", "@\u2060");
+
 export const titleSchema = z
   .string()
   .min(10)
@@ -81,9 +85,10 @@ export const manutencaoPrSchema = z.object({
   body: bodySchema(30_000),
   draft: z.boolean(),
 });
-// APPROVE is not in the enum: a person is the only approver.
+// APPROVE is not in the enum: a person is the only approver. The agent
+// contract has no event; REQUEST_CHANGES is still read as "has problems".
 export const reviewSchema = z.object({
-  event: z.enum(["COMMENT", "REQUEST_CHANGES"]),
+  event: z.enum(["COMMENT", "REQUEST_CHANGES"]).optional(),
   body: bodySchema(20_000),
   comments: z.array(z.object({ body: bodySchema(5_000) })).max(20),
 });
@@ -125,15 +130,21 @@ export function checkClosingRefs(body: string, own?: number): void {
       throw new PublishError(`PR body closes #${m[1]}, which is not allowed`);
 }
 
+export const currentMonth = (now: Date) =>
+  now.toISOString().slice(0, "YYYY-MM".length);
+
+// redator: agent/<issue>-<slug>. manutencao: agent/manutencao-<this month,
+// UTC>.
 export function checkBranchName(
   agent: "redator" | "manutencao",
   branch: string,
   issue?: number,
+  now = new Date(),
 ): void {
   const re =
     agent === "redator"
       ? new RegExp(`^agent/${issue}-[a-z0-9-]{1,60}$`)
-      : /^agent\/manutencao-\d{4}-(0[1-9]|1[0-2])$/;
+      : new RegExp(`^agent/manutencao-${currentMonth(now)}$`);
   if (agent === "redator" && !Number.isInteger(issue))
     throw new PublishError("ISSUE missing");
   if (!re.test(branch))
@@ -185,28 +196,58 @@ export function verifyCommits(
   return sha;
 }
 
-// The one local branch named like agent/manutencao-YYYY-MM.
-export function findManutencaoBranch(cwd?: string): string {
-  const names = git(
-    ["for-each-ref", "--format=%(refname:short)", "refs/heads/agent/"],
-    cwd,
-  )
-    .split("\n")
-    .filter((b) => b.startsWith("agent/manutencao-"));
-  if (names.length !== 1)
+// Brings the agent's branch in from the bundle the agent job uploaded. Every
+// head in the bundle must pass checkBranchName before anything is fetched,
+// and only the wanted branch is fetched. Hooks are off for the fetch.
+export function importBranch(
+  bundle: string,
+  accept: (branch: string) => void,
+  wanted: string | undefined,
+  cwd?: string,
+): string {
+  if (!existsSync(bundle) || !lstatSync(bundle).isFile())
+    throw new PublishError("no git bundle from the agent job");
+  let heads: string[];
+  try {
+    git(["bundle", "verify", "--quiet", bundle], cwd);
+    heads = git(["bundle", "list-heads", bundle], cwd)
+      .split("\n")
+      .filter(Boolean)
+      .map((line) => line.split(" ")[1] ?? "");
+  } catch {
+    throw new PublishError("the git bundle is not valid on this base");
+  }
+  const branches = heads.map((ref) => {
+    if (!ref.startsWith("refs/heads/"))
+      throw new PublishError(`bundle ref not allowed: ${JSON.stringify(ref)}`);
+    const branch = ref.slice("refs/heads/".length);
+    accept(branch);
+    return branch;
+  });
+  const branch = wanted ?? (branches.length === 1 ? branches[0] : undefined);
+  if (!branch || !branches.includes(branch))
     throw new PublishError(
-      `expected one agent/manutencao-* branch, found ${names.length}`,
+      `bundle has ${branches.length} branch(es), not the one expected`,
     );
-  checkBranchName("manutencao", names[0]);
-  return names[0];
+  git(
+    [
+      "-c",
+      "core.hooksPath=/dev/null",
+      "fetch",
+      "--quiet",
+      "--no-tags",
+      bundle,
+      `+refs/heads/${branch}:refs/heads/${branch}`,
+    ],
+    cwd,
+  );
+  return branch;
 }
 
 export type Call = {
-  method: "POST";
+  method: "POST" | "DELETE";
   path: string;
-  body: Record<string, unknown>;
-  // Sent instead when GitHub refuses the call because the PR is the bot's own.
-  ownPrFallback?: Call;
+  body?: Record<string, unknown>;
 };
 
 export function planPitches(
@@ -216,7 +257,11 @@ export function planPitches(
   return pitches.map((p) => ({
     method: "POST",
     path: `repos/${repo}/issues`,
-    body: { title: p.title, body: p.body, labels: [...LABELS.pitch] },
+    body: {
+      title: unmention(p.title),
+      body: unmention(p.body),
+      labels: [...LABELS.pitch],
+    },
   }));
 }
 
@@ -227,7 +272,11 @@ export function planIssue(
   return {
     method: "POST",
     path: `repos/${repo}/issues`,
-    body: { title: issue.title, body: issue.body, labels: [...LABELS.issue] },
+    body: {
+      title: unmention(issue.title),
+      body: unmention(issue.body),
+      labels: [...LABELS.issue],
+    },
   };
 }
 
@@ -241,42 +290,41 @@ export function planPr(
     draft: boolean;
   },
 ): Call {
-  return { method: "POST", path: `repos/${repo}/pulls`, body: { ...pr } };
+  return {
+    method: "POST",
+    path: `repos/${repo}/pulls`,
+    body: { ...pr, body: unmention(pr.body) },
+  };
 }
 
-// The review first, then one PR comment per problem; checado only for a
-// clean COMMENT review with no problem comments.
+// Always a COMMENT review: the bot opens every PR the checador reviews, and
+// GitHub refuses REQUEST_CHANGES from a PR's own author. With problems the
+// body says so and one PR comment follows per problem; checado only for a
+// review without problems.
 export function planReview(
   review: z.infer<typeof reviewSchema>,
   repo: string,
   pr: number,
 ): Call[] {
-  const reviews = `repos/${repo}/pulls/${pr}/reviews`;
+  const problems =
+    review.comments.length > 0 || review.event === "REQUEST_CHANGES";
+  const body = unmention(review.body);
   const calls: Call[] = [
     {
       method: "POST",
-      path: reviews,
-      body: { event: review.event, body: review.body },
-      // GitHub refuses REQUEST_CHANGES on a PR its own author opened, and the
-      // bot opens the agent PRs, so the request goes out as a comment review.
-      ...(review.event === "REQUEST_CHANGES" && {
-        ownPrFallback: {
-          method: "POST",
-          path: reviews,
-          body: {
-            event: "COMMENT",
-            body: `**Mudanças pedidas**\n\n${review.body}`,
-          },
-        },
-      }),
+      path: `repos/${repo}/pulls/${pr}/reviews`,
+      body: {
+        event: "COMMENT",
+        body: problems ? `**Mudanças pedidas**\n\n${body}` : body,
+      },
     },
     ...review.comments.map((c): Call => ({
       method: "POST",
       path: `repos/${repo}/issues/${pr}/comments`,
-      body: { body: c.body },
+      body: { body: unmention(c.body) },
     })),
   ];
-  if (review.event === "COMMENT" && review.comments.length === 0)
+  if (!problems)
     calls.push({
       method: "POST",
       path: `repos/${repo}/issues/${pr}/labels`,
@@ -289,6 +337,7 @@ export type Deps = {
   api: (call: Call) => void;
   push: (sha: string, branch: string) => void;
   cwd?: string;
+  now?: Date;
 };
 
 type Env = Record<string, string | undefined>;
@@ -318,6 +367,8 @@ export function publish(agent: string, env: Env, deps: Deps): string[] {
     return raw === undefined ? undefined : parseOutput(schema, raw, name);
   };
 
+  const bundle = join(dir, "agent.bundle");
+  const base = () => git(["rev-parse", "HEAD"], deps.cwd);
   const calls: Call[] = [];
   let push: { sha: string; branch: string } | undefined;
   let pr: Call | undefined;
@@ -333,11 +384,13 @@ export function publish(agent: string, env: Env, deps: Deps): string[] {
     const branch = `agent/${n}-${out.slug}`;
     checkBranchName("redator", branch, n);
     checkClosingRefs(out.body, n);
-    const sha = verifyCommits(
-      required(env.BASE_SHA, "BASE_SHA"),
+    importBranch(
+      bundle,
+      (b) => checkBranchName("redator", b, n),
       branch,
       deps.cwd,
     );
+    const sha = verifyCommits(base(), branch, deps.cwd);
     push = { sha, branch };
     const body = new RegExp(`\\bCloses #${n}\\b`).test(out.body)
       ? out.body
@@ -354,12 +407,13 @@ export function publish(agent: string, env: Env, deps: Deps): string[] {
     const issue = optional(issueSchema, "issue.json");
     if (out) {
       checkClosingRefs(out.body);
-      const branch = findManutencaoBranch(deps.cwd);
-      const sha = verifyCommits(
-        required(env.BASE_SHA, "BASE_SHA"),
-        branch,
+      const branch = importBranch(
+        bundle,
+        (b) => checkBranchName("manutencao", b, undefined, deps.now),
+        undefined,
         deps.cwd,
       );
+      const sha = verifyCommits(base(), branch, deps.cwd);
       push = { sha, branch };
       pr = planPr(repo, {
         title: `fix(content): manutenção ${branch.slice("agent/manutencao-".length)}`,
@@ -381,19 +435,30 @@ export function publish(agent: string, env: Env, deps: Deps): string[] {
     done.push(`pushed ${push.branch} at ${push.sha}`);
   }
   if (pr) {
-    deps.api(pr);
-    done.push(`opened PR: ${String(pr.body.title)}`);
+    try {
+      deps.api(pr);
+    } catch (error) {
+      // Best effort: don't leave a pushed branch without its PR.
+      const branch = String(pr.body?.head);
+      try {
+        deps.api({
+          method: "DELETE",
+          path: `repos/${repo}/git/refs/heads/${branch}`,
+        });
+        done.push(`PR failed; deleted the pushed branch ${branch}`);
+      } catch {
+        done.push(`PR failed; could not delete the pushed branch ${branch}`);
+      }
+      throw new Error(
+        `${done.join("\n")}\n${error instanceof Error ? error.message : String(error)}`,
+        { cause: error },
+      );
+    }
+    done.push(`opened PR: ${String(pr.body?.title)}`);
   }
   for (const c of calls) {
-    try {
-      deps.api(c);
-      done.push(`${c.method} ${c.path}`);
-    } catch (error) {
-      if (!c.ownPrFallback || !/own pull request/i.test(String(error)))
-        throw error;
-      deps.api(c.ownPrFallback);
-      done.push(`${c.method} ${c.path} (as a COMMENT review: own PR)`);
-    }
+    deps.api(c);
+    done.push(`${c.method} ${c.path}`);
   }
   if (done.length === 0) done.push("nothing to publish");
   return done;
@@ -404,19 +469,12 @@ function ghApi(call: Call): void {
   const tmp = mkdtempSync(join(tmpdir(), "publish-"));
   try {
     const file = join(tmp, "body.json");
-    writeFileSync(file, JSON.stringify(call.body));
+    const input = call.body ? ["--input", file] : [];
+    if (call.body) writeFileSync(file, JSON.stringify(call.body));
     try {
       execFileSync(
         "gh",
-        [
-          "api",
-          "--method",
-          call.method,
-          call.path,
-          "--input",
-          file,
-          "--silent",
-        ],
+        ["api", "--method", call.method, call.path, ...input, "--silent"],
         { encoding: "utf8", stdio: ["ignore", "pipe", "pipe"] },
       );
     } catch (error) {

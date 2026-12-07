@@ -3,8 +3,10 @@
 # - prepare: guards (daily PR cap, queue) and the em-redacao label. It holds
 #   an issues-write token but runs no agent.
 # - write: pins the issue text to .agent/issue.json, runs the agent with a
-#   read-only token (it commits locally and writes .agent/pr.json), then a
-#   publish step checks the commits, pushes and opens the PR.
+#   read-only token (it commits locally and writes .agent/pr.json), and
+#   uploads that file with a bundle of its commits.
+# - publish: on a fresh runner, checks the bundle and the commits, pushes and
+#   opens the PR.
 # - rollback: puts the issue back in the queue when no PR came out of it.
 # Dispatch-only for now; the daily schedule is added during rollout.
 name: Agent - redator
@@ -39,7 +41,7 @@ jobs:
           permission-issues: write
           permission-pull-requests: read
 
-      # No credentials stay in .git/config; the publish step pushes with its own.
+      # No credentials stay in .git/config; the publish job pushes with its own.
       - uses: actions/checkout@v7
         with:
           persist-credentials: false
@@ -93,7 +95,7 @@ jobs:
     steps:
       # Read-only: this is the token the agent's session gets (github_token), so
       # nothing the agent runs can write to GitHub. Every write happens in the
-      # publish step, with a token minted only after the agent has ended.
+      # publish job, on another runner, with a token minted only there.
       - name: Create the read-only App token
         id: app-read
         uses: actions/create-github-app-token@fee1f7d63c2ff003460e3d139729b119787bc349 # v2.2.2
@@ -106,7 +108,7 @@ jobs:
           permission-issues: read
           permission-pull-requests: read
 
-      # No credentials stay in .git/config; the publish step pushes with its own.
+      # No credentials stay in .git/config; the publish job pushes with its own.
       - uses: actions/checkout@v7
         with:
           persist-credentials: false
@@ -154,23 +156,20 @@ jobs:
 
       # Post-agent steps run only this copy, taken before the agent starts, with
       # plain node: nothing the agent could have written runs after it. The base
-      # commit is recorded here too; publish checks the agent's commits on it.
+      # commit is recorded too, to bundle the agent's commits on top of it.
       - name: Keep a copy of the post-agent scripts
         id: tools
         run: |
           set -euo pipefail
-          tools="$RUNNER_TEMP/agent-tools"
-          mkdir -p "$tools/guards" "$tools/node_modules"
-          cp scripts/usage-summary.ts scripts/publish.ts "$tools/"
-          cp scripts/guards/check-paths.ts "$tools/guards/"
-          cp -R node_modules/zod "$tools/node_modules/"
+          mkdir -p "$RUNNER_TEMP/agent-tools"
+          cp scripts/usage-summary.ts "$RUNNER_TEMP/agent-tools/"
           echo "base=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
 
       # The session runs as the redator agent (--agent), so --max-turns bounds all
       # of its work. --permission-mode default denies anything not allowed below
       # (the action's default, auto mode, would let a safety review pass other
       # calls). Its GitHub token is read-only, and it writes its output as JSON
-      # to .agent/ for the publish step. The deny rules are .claude/settings.json
+      # to .agent/ for the publish job. The deny rules are .claude/settings.json
       # plus CI-only rules against reading credentials and escaping the workspace.
       - name: Run the agent
         id: claude
@@ -213,7 +212,7 @@ jobs:
             --allowedTools 'Bash(git diff --stat*)'
             --allowedTools 'Bash(git diff --name-only*)'
             --allowedTools 'Bash(git log --oneline*)'
-            --allowedTools 'Bash(npm run content:check:*)'
+            --allowedTools 'Bash(npm run content:check)'
             --disallowedTools 'Write(.github/**)'
             --disallowedTools 'Write(package*.json)'
             --disallowedTools 'Write(src/**)'
@@ -293,11 +292,76 @@ jobs:
             --disallowedTools 'Bash(git commit *-F*)'
             --disallowedTools 'Bash(git commit *--file*)'
             --disallowedTools 'Bash(git commit *--template*)'
+            --disallowedTools 'Bash(npm *-*)'
+            --disallowedTools 'Bash(npx:*)'
+            --disallowedTools 'Bash(node:*)'
+            --disallowedTools 'Bash(*>*)'
+            --disallowedTools 'Bash(*<*)'
+            --disallowedTools 'Bash(*|*)'
+            --disallowedTools 'Bash(*$RUNNER_TEMP*)'
+            --disallowedTools 'Bash(*$GITHUB_*)'
 
-      # Minted only now, after the agent has ended, and only for publishing.
+      - name: Usage summary
+        if: always() && steps.claude.outcome != 'skipped'
+        env:
+          EXECUTION_FILE: ${{ steps.claude.outputs.execution_file }}
+        run: node "$RUNNER_TEMP/agent-tools/usage-summary.ts" "$EXECUTION_FILE" >> "$GITHUB_STEP_SUMMARY"
+
+      # The publish job gets only these files (and a bundle of the agent's
+      # commits on the base), and treats them as untrusted data.
+      - name: Collect the agent's output
+        if: steps.claude.outcome == 'success'
+        env:
+          BASE: ${{ steps.tools.outputs.base }}
+        run: |
+          set -euo pipefail
+          out="$RUNNER_TEMP/agent-output"
+          mkdir -p "$out"
+          for f in pr.json; do
+            if [[ -f ".agent/$f" && ! -L ".agent/$f" ]]; then cp ".agent/$f" "$out/"; fi
+          done
+          if git for-each-ref --format='%(refname)' refs/heads/agent/ | grep -q .; then
+            git bundle create "$out/agent.bundle" "^$BASE" --branches='agent/*' \
+              || echo "No new commits on agent/* branches." >> "$GITHUB_STEP_SUMMARY"
+          fi
+          ls "$out" > "$out/collected.txt"
+
+      - name: Upload the agent's output
+        if: steps.claude.outcome == 'success'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: agent-output
+          path: ${{ runner.temp }}/agent-output
+          retention-days: 1
+          if-no-files-found: error
+
+  # A fresh runner: a trusted checkout of the base, the agent's output as
+  # untrusted data in $RUNNER_TEMP, and the only write token of the run.
+  publish:
+    needs: [prepare, write]
+    if: needs.write.result == 'success'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - run: npm ci
+
+      - name: Download the agent's output
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: agent-output
+          path: ${{ runner.temp }}/agent-output
+
+      # Minted only here, on a runner the agent never ran on.
       - name: Create the write App token
         id: app-write
-        if: steps.claude.outcome == 'success'
         uses: actions/create-github-app-token@fee1f7d63c2ff003460e3d139729b119787bc349 # v2.2.2
         with:
           app-id: ${{ secrets.LETSGO_APP_ID }}
@@ -307,28 +371,23 @@ jobs:
           permission-contents: write
           permission-pull-requests: write
 
-      # Validates .agent/ output (schemas, branch, paths) and only then writes.
+      # Validates the output (schemas, bundle refs, branch, paths) and only
+      # then writes.
       - name: Publish the agent's output
-        if: steps.claude.outcome == 'success'
         env:
           GH_TOKEN: ${{ steps.app-write.outputs.token }}
+          AGENT_DIR: ${{ runner.temp }}/agent-output
           ISSUE: ${{ needs.prepare.outputs.number }}
-          BASE_SHA: ${{ steps.tools.outputs.base }}
           BASE_BRANCH: ${{ github.ref_name }}
-        run: node "$RUNNER_TEMP/agent-tools/publish.ts" redator
-
-      - name: Usage summary
-        if: always() && steps.claude.outcome != 'skipped'
-        env:
-          EXECUTION_FILE: ${{ steps.claude.outputs.execution_file }}
-        run: node "$RUNNER_TEMP/agent-tools/usage-summary.ts" "$EXECUTION_FILE" >> "$GITHUB_STEP_SUMMARY"
+        run: node scripts/publish.ts redator
 
   # Put the issue back in the queue unless a PR for it is open: covers a failed
-  # or cancelled run, a refused publish and an agent that ended without a PR.
+  # or cancelled run, a refused or failed publish and an agent that ended
+  # without a PR.
   # The slug is unknown here, so open PR heads are matched by the agent/<n>-
   # prefix (gh pr list --head needs the exact branch name).
   rollback:
-    needs: [prepare, write]
+    needs: [prepare, write, publish]
     if: always() && needs.prepare.outputs.labelled == 'success'
     runs-on: ubuntu-latest
     timeout-minutes: 10

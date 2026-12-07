@@ -1,15 +1,8 @@
-// The trusted publish step: validators, labels, branches, paths, and that
-// model text only ever travels as data.
+// The trusted publish job: validators, labels, the agent's bundle, branches,
+// paths, and that model text only ever travels as data.
 import assert from "node:assert/strict";
 import { execFileSync, spawnSync } from "node:child_process";
-import {
-  cpSync,
-  mkdirSync,
-  mkdtempSync,
-  readFileSync,
-  symlinkSync,
-  writeFileSync,
-} from "node:fs";
+import { mkdirSync, mkdtempSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
@@ -17,6 +10,7 @@ import {
   type Call,
   checkBranchName,
   checkClosingRefs,
+  currentMonth,
   issueSchema,
   parseOutput,
   pitchesSchema,
@@ -24,6 +18,7 @@ import {
   PublishError,
   reviewSchema,
   titleSchema,
+  unmention,
   verifyCommits,
 } from "../scripts/publish";
 
@@ -81,6 +76,32 @@ function commit(cwd: string, branch: string, files: Record<string, string>) {
   git(cwd, "commit", "-qm", "change");
 }
 
+// What the agent job hands over: the branch as a bundle on top of the base,
+// next to the JSON files. The branch is then removed locally, as the publish
+// job's fresh checkout has only the base.
+function handOver(
+  cwd: string,
+  base: string,
+  branches: string[],
+  files: Record<string, unknown>,
+): string {
+  const dir = agentDir(files);
+  git(cwd, "checkout", "-q", "main");
+  git(
+    cwd,
+    "bundle",
+    "create",
+    "-q",
+    join(dir, "agent.bundle"),
+    `^${base}`,
+    ...branches,
+  );
+  for (const b of branches) git(cwd, "branch", "-q", "-D", b);
+  return dir;
+}
+
+const MONTH = currentMonth(new Date());
+
 test("titles: 10 to 120 chars, no control characters, no leading -", () => {
   assert.ok(titleSchema.safeParse("Vale a pena juntar milhas?").success);
   for (const bad of [
@@ -123,8 +144,12 @@ test("pauteiro: labels come from the script, so aprovada is impossible", () => {
   assert.equal(r.calls.length, 2);
   for (const c of r.calls) {
     assert.equal(c.path, `repos/${REPO}/issues`);
-    assert.deepEqual(c.body.labels, ["pauta-proposta", "agente"]);
-    assert.deepEqual(Object.keys(c.body).sort(), ["body", "labels", "title"]);
+    assert.deepEqual(c.body?.labels, ["pauta-proposta", "agente"]);
+    assert.deepEqual(Object.keys(c.body ?? {}).sort(), [
+      "body",
+      "labels",
+      "title",
+    ]);
   }
   assert.doesNotMatch(JSON.stringify(r.calls), /aprovada/);
 });
@@ -134,9 +159,9 @@ test("titles with $IFS or -l travel as data, verbatim", () => {
   const r = recorder();
   const dir = agentDir({ "pitches.json": [{ title, body: "$(id) `id`" }] });
   publish("pauteiro", { GITHUB_REPOSITORY: REPO, AGENT_DIR: dir }, r.deps());
-  assert.equal(r.calls[0].body.title, title);
-  assert.equal(r.calls[0].body.body, "$(id) `id`");
-  assert.deepEqual(r.calls[0].body.labels, ["pauta-proposta", "agente"]);
+  assert.equal(r.calls[0].body?.title, title);
+  assert.equal(r.calls[0].body?.body, "$(id) `id`");
+  assert.deepEqual(r.calls[0].body?.labels, ["pauta-proposta", "agente"]);
 });
 
 test("pauteiro: a missing or malformed file fails with a clear message", () => {
@@ -199,7 +224,7 @@ test("checador: APPROVE is rejected, comments capped at 20", () => {
   assert.equal(r.calls.length, 0);
 });
 
-test("checador: a clean review gets checado; problems get comments, no label", () => {
+test("checador: always a COMMENT review; problems get comments and no checado", () => {
   const clean = recorder();
   publish(
     "checador",
@@ -207,11 +232,7 @@ test("checador: a clean review gets checado; problems get comments, no label", (
       GITHUB_REPOSITORY: REPO,
       PR: "7",
       AGENT_DIR: agentDir({
-        "review.json": {
-          event: "COMMENT",
-          body: "12 números conferidos",
-          comments: [],
-        },
+        "review.json": { body: "12 números conferidos", comments: [] },
       }),
     },
     clean.deps(),
@@ -226,62 +247,90 @@ test("checador: a clean review gets checado; problems get comments, no label", (
   });
   assert.deepEqual(clean.calls[1].body, { labels: ["checado"] });
 
-  const bad = recorder();
-  publish(
-    "checador",
+  // The bot authors every PR the checador sees, and GitHub refuses
+  // REQUEST_CHANGES from a PR's author: problems go out as COMMENT too.
+  for (const review of [
+    { body: "2 problemas", comments: [{ body: "um" }, { body: "dois" }] },
     {
-      GITHUB_REPOSITORY: REPO,
-      PR: "7",
-      AGENT_DIR: agentDir({
-        "review.json": {
-          event: "REQUEST_CHANGES",
-          body: "2 problemas",
-          comments: [{ body: "um" }, { body: "dois" }],
-        },
-      }),
+      event: "REQUEST_CHANGES",
+      body: "2 problemas",
+      comments: [{ body: "um" }, { body: "dois" }],
     },
-    bad.deps(),
-  );
-  assert.deepEqual(
-    bad.calls.map((c) => c.path),
-    [
-      `repos/${REPO}/pulls/7/reviews`,
-      `repos/${REPO}/issues/7/comments`,
-      `repos/${REPO}/issues/7/comments`,
-    ],
-  );
-  assert.doesNotMatch(JSON.stringify(bad.calls), /checado|APPROVE/);
+  ]) {
+    const bad = recorder();
+    publish(
+      "checador",
+      {
+        GITHUB_REPOSITORY: REPO,
+        PR: "7",
+        AGENT_DIR: agentDir({ "review.json": review }),
+      },
+      bad.deps(),
+    );
+    assert.deepEqual(
+      bad.calls.map((c) => c.path),
+      [
+        `repos/${REPO}/pulls/7/reviews`,
+        `repos/${REPO}/issues/7/comments`,
+        `repos/${REPO}/issues/7/comments`,
+      ],
+    );
+    assert.deepEqual(bad.calls[0].body, {
+      event: "COMMENT",
+      body: "**Mudanças pedidas**\n\n2 problemas",
+    });
+    assert.doesNotMatch(
+      JSON.stringify(bad.calls),
+      /checado|APPROVE|REQUEST_CHANGES/,
+    );
+  }
 });
 
-test("checador: request changes on the bot's own PR falls back to a comment review", () => {
-  const sent: Call[] = [];
+test("@mentions in model text are neutralized everywhere", () => {
+  const at = "@\u2060";
+  assert.equal(
+    unmention("oi @fulano e @org/time"),
+    `oi ${at}fulano e ${at}org/time`,
+  );
+  const r = recorder();
+  publish(
+    "pauteiro",
+    {
+      GITHUB_REPOSITORY: REPO,
+      AGENT_DIR: agentDir({
+        "pitches.json": [
+          { title: "Pergunta para @fulano", body: "cc @org/time" },
+        ],
+      }),
+    },
+    r.deps(),
+  );
   publish(
     "checador",
     {
       GITHUB_REPOSITORY: REPO,
       PR: "7",
       AGENT_DIR: agentDir({
-        "review.json": { event: "REQUEST_CHANGES", body: "erro", comments: [] },
+        "review.json": { body: "ver @a", comments: [{ body: "ver @b" }] },
       }),
     },
-    {
-      api: (c) => {
-        if (c.body.event === "REQUEST_CHANGES")
-          throw new Error("Can not request changes on your own pull request");
-        sent.push(c);
-      },
-      push: () => assert.fail("no push"),
-    },
+    r.deps(),
   );
-  assert.deepEqual(sent[0].body, {
-    event: "COMMENT",
-    body: "**Mudanças pedidas**\n\nerro",
-  });
+  const sent = JSON.stringify(r.calls);
+  assert.doesNotMatch(sent, /@(?!\u2060)/);
+  assert.equal(r.calls[0].body?.title, `Pergunta para ${at}fulano`);
+  assert.equal(r.calls[2].body?.body, `ver ${at}b`);
 });
 
 test("branch names: only agent/<n>-<slug> and agent/manutencao-YYYY-MM", () => {
   checkBranchName("redator", "agent/12-como-juntar-milhas", 12);
-  checkBranchName("manutencao", "agent/manutencao-2026-12");
+  checkBranchName(
+    "manutencao",
+    "agent/manutencao-2026-12",
+    undefined,
+    new Date("2026-12-31T23:59:59Z"),
+  );
+  checkBranchName("manutencao", `agent/manutencao-${MONTH}`);
   for (const bad of [
     "agent/13-como-juntar",
     "agent/12-Como",
@@ -292,12 +341,24 @@ test("branch names: only agent/<n>-<slug> and agent/manutencao-YYYY-MM", () => {
     "agent/12-x/y",
   ])
     assert.throws(() => checkBranchName("redator", bad, 12), PublishError, bad);
+  // Only the current UTC month.
   for (const bad of [
     "agent/manutencao-2026-1",
-    "agent/manutencao-2026-13",
+    "agent/manutencao-2026-11",
+    "agent/manutencao-2027-01",
     "agent/12-x",
   ])
-    assert.throws(() => checkBranchName("manutencao", bad), PublishError, bad);
+    assert.throws(
+      () =>
+        checkBranchName(
+          "manutencao",
+          bad,
+          undefined,
+          new Date("2026-12-06T00:00:00Z"),
+        ),
+      PublishError,
+      bad,
+    );
 });
 
 test("redator: a bad slug in pr.json is rejected before any push", () => {
@@ -313,7 +374,6 @@ test("redator: a bad slug in pr.json is rejected before any push", () => {
           GITHUB_REPOSITORY: REPO,
           AGENT_DIR: dir,
           ISSUE: "12",
-          BASE_SHA: "x",
           BASE_BRANCH: "main",
         },
         r.deps(),
@@ -383,33 +443,31 @@ test("verifyCommits: only content/ and data/, on top of the base", () => {
   assert.throws(() => verifyCommits(base, "agent/12-empty", cwd), /0 commits/);
 });
 
-test("redator: pushes the verified commit and opens the PR with a fixed title", () => {
+test("redator: imports the bundle, pushes the verified commit, fixed PR title", () => {
   const { cwd, base } = repo();
   commit(cwd, "agent/12-como-juntar", {
     "content/guias/como-juntar.mdx": "x\n",
   });
-  const r = recorder();
-  const dir = agentDir({
+  const tip = git(cwd, "rev-parse", "agent/12-como-juntar");
+  const dir = handOver(cwd, base, ["agent/12-como-juntar"], {
     "pr.json": {
       slug: "como-juntar",
       body: "## Números\n\n| a |",
       draft: true,
     },
   });
+  const r = recorder();
   publish(
     "redator",
     {
       GITHUB_REPOSITORY: REPO,
       AGENT_DIR: dir,
       ISSUE: "12",
-      BASE_SHA: base,
       BASE_BRANCH: "main",
     },
     r.deps(cwd),
   );
-  assert.deepEqual(r.pushes, [
-    [git(cwd, "rev-parse", "agent/12-como-juntar"), "agent/12-como-juntar"],
-  ]);
+  assert.deepEqual(r.pushes, [[tip, "agent/12-como-juntar"]]);
   assert.deepEqual(r.calls, [
     {
       method: "POST",
@@ -428,8 +486,10 @@ test("redator: pushes the verified commit and opens the PR with a fixed title", 
 test("redator: a path outside content/data publishes nothing", () => {
   const { cwd, base } = repo();
   commit(cwd, "agent/12-x", { "package.json": "{}\n" });
+  const dir = handOver(cwd, base, ["agent/12-x"], {
+    "pr.json": { slug: "x", body: "b", draft: false },
+  });
   const r = recorder();
-  const dir = agentDir({ "pr.json": { slug: "x", body: "b", draft: false } });
   assert.throws(
     () =>
       publish(
@@ -438,7 +498,6 @@ test("redator: a path outside content/data publishes nothing", () => {
           GITHUB_REPOSITORY: REPO,
           AGENT_DIR: dir,
           ISSUE: "12",
-          BASE_SHA: base,
           BASE_BRANCH: "main",
         },
         r.deps(cwd),
@@ -448,17 +507,77 @@ test("redator: a path outside content/data publishes nothing", () => {
   assert.equal(r.pushes.length + r.calls.length, 0);
 });
 
+test("bundle refs must all match the branch rule before anything is fetched", () => {
+  const { cwd, base } = repo();
+  commit(cwd, "agent/12-ok", { "content/b.mdx": "b\n" });
+  git(cwd, "checkout", "-q", "main");
+  commit(cwd, "agent/99-other", { "content/c.mdx": "c\n" });
+  const dir = handOver(cwd, base, ["agent/12-ok", "agent/99-other"], {
+    "pr.json": { slug: "ok", body: "b", draft: false },
+  });
+  const r = recorder();
+  const env = {
+    GITHUB_REPOSITORY: REPO,
+    AGENT_DIR: dir,
+    ISSUE: "12",
+    BASE_BRANCH: "main",
+  };
+  assert.throws(() => publish("redator", env, r.deps(cwd)), /agent\/99-other/);
+  assert.throws(() => git(cwd, "rev-parse", "--verify", "-q", "agent/12-ok"));
+  assert.equal(r.pushes.length + r.calls.length, 0);
+  // No bundle at all.
+  const none = agentDir({ "pr.json": { slug: "ok", body: "b", draft: false } });
+  assert.throws(
+    () => publish("redator", { ...env, AGENT_DIR: none }, r.deps(cwd)),
+    /no git bundle/,
+  );
+});
+
+test("a failed PR deletes the pushed branch and says so", () => {
+  const { cwd, base } = repo();
+  commit(cwd, "agent/12-x", { "content/x.mdx": "x\n" });
+  const dir = handOver(cwd, base, ["agent/12-x"], {
+    "pr.json": { slug: "x", body: "b", draft: false },
+  });
+  const calls: Call[] = [];
+  assert.throws(
+    () =>
+      publish(
+        "redator",
+        {
+          GITHUB_REPOSITORY: REPO,
+          AGENT_DIR: dir,
+          ISSUE: "12",
+          BASE_BRANCH: "main",
+        },
+        {
+          cwd,
+          push: () => {},
+          api: (c) => {
+            calls.push(c);
+            if (c.method === "POST") throw new Error("422 Validation Failed");
+          },
+        },
+      ),
+    /deleted the pushed branch agent\/12-x[\s\S]*422/,
+  );
+  assert.deepEqual(calls[1], {
+    method: "DELETE",
+    path: `repos/${REPO}/git/refs/heads/agent/12-x`,
+  });
+});
+
 test("PR bodies may close only the redator's own issue", () => {
   checkClosingRefs("Closes #12", 12);
   assert.throws(() => checkClosingRefs("Closes #12\nfixes #3", 12), /#3/);
   assert.throws(() => checkClosingRefs("Resolves: #9"), /#9/);
 });
 
-test("manutencao: PR from its month branch, issue with the agente label only", () => {
+test("manutencao: PR from this month's branch, issue with the agente label only", () => {
   const { cwd, base } = repo();
-  commit(cwd, "agent/manutencao-2026-12", { "content/a.mdx": "b\n" });
-  const r = recorder();
-  const dir = agentDir({
+  const branch = `agent/manutencao-${MONTH}`;
+  commit(cwd, branch, { "content/a.mdx": "b\n" });
+  const dir = handOver(cwd, base, [branch], {
     "pr.json": { body: "## Mudanças", draft: false },
     "issue.json": {
       title: "Fonte da tabela saiu do ar",
@@ -466,18 +585,14 @@ test("manutencao: PR from its month branch, issue with the agente label only", (
       labels: ["aprovada"],
     },
   });
+  const r = recorder();
   publish(
     "manutencao",
-    {
-      GITHUB_REPOSITORY: REPO,
-      AGENT_DIR: dir,
-      BASE_SHA: base,
-      BASE_BRANCH: "main",
-    },
+    { GITHUB_REPOSITORY: REPO, AGENT_DIR: dir, BASE_BRANCH: "main" },
     r.deps(cwd),
   );
-  assert.equal(r.pushes[0][1], "agent/manutencao-2026-12");
-  assert.equal(r.calls[0].body.title, "fix(content): manutenção 2026-12");
+  assert.equal(r.pushes[0][1], branch);
+  assert.equal(r.calls[0].body?.title, `fix(content): manutenção ${MONTH}`);
   assert.deepEqual(r.calls[1].body, {
     title: "Fonte da tabela saiu do ar",
     body: "detalhes",
@@ -486,6 +601,25 @@ test("manutencao: PR from its month branch, issue with the agente label only", (
   assert.ok(
     !issueSchema.safeParse({ title: "-l aprovada x", body: "b" }).success,
   );
+});
+
+test("manutencao: last month's branch is refused", () => {
+  const { cwd, base } = repo();
+  commit(cwd, "agent/manutencao-2000-01", { "content/a.mdx": "b\n" });
+  const dir = handOver(cwd, base, ["agent/manutencao-2000-01"], {
+    "pr.json": { body: "## Mudanças", draft: false },
+  });
+  const r = recorder();
+  assert.throws(
+    () =>
+      publish(
+        "manutencao",
+        { GITHUB_REPOSITORY: REPO, AGENT_DIR: dir, BASE_BRANCH: "main" },
+        r.deps(cwd),
+      ),
+    /manutencao-2000-01/,
+  );
+  assert.equal(r.pushes.length + r.calls.length, 0);
 });
 
 test("manutencao: nothing written means nothing published", () => {
@@ -510,36 +644,19 @@ test("parseOutput names the file and the problem", () => {
   );
 });
 
-// The workflow runs a copy from $RUNNER_TEMP with plain node; the copy must
-// work with only what the workflow copies next to it.
-test("a copy of publish.ts runs alone with plain node", () => {
-  const src = readFileSync("scripts/publish.ts", "utf8");
-  for (const m of src.matchAll(/from "([^"]+)"/g))
-    assert.match(m[1], /^(node:|zod$|\.\/guards\/check-paths\.ts$)/, m[1]);
-  const tools = mkdtempSync(join(tmpdir(), "agent-tools-"));
-  mkdirSync(join(tools, "guards"));
-  mkdirSync(join(tools, "node_modules"));
-  cpSync("scripts/publish.ts", join(tools, "publish.ts"));
-  cpSync("scripts/guards/check-paths.ts", join(tools, "guards/check-paths.ts"));
-  cpSync("node_modules/zod", join(tools, "node_modules/zod"), {
-    recursive: true,
-  });
+// The publish job runs it from the trusted checkout with plain node.
+test("publish.ts runs with plain node and fails closed on bad input", () => {
   const dir = agentDir({ "pitches.json": [1, 2, 3, 4, 5, 6].map(pitch) });
-  const run = spawnSync(
-    process.execPath,
-    [join(tools, "publish.ts"), "pauteiro"],
-    {
-      cwd: tmpdir(),
-      encoding: "utf8",
-      // No NODE_OPTIONS: tsx's loader must not help the copy.
-      env: {
-        NODE_ENV: "test",
-        PATH: process.env.PATH,
-        GITHUB_REPOSITORY: REPO,
-        AGENT_DIR: dir,
-      },
+  const run = spawnSync(process.execPath, ["scripts/publish.ts", "pauteiro"], {
+    encoding: "utf8",
+    // No NODE_OPTIONS: tsx's loader must not help.
+    env: {
+      NODE_ENV: "test",
+      PATH: process.env.PATH,
+      GITHUB_REPOSITORY: REPO,
+      AGENT_DIR: dir,
     },
-  );
+  });
   assert.equal(run.status, 1, run.stderr);
   assert.match(
     run.stderr,

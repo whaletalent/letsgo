@@ -15,7 +15,7 @@ const TOOLS: Record<string, string[]> = {
     "Glob",
     "WebFetch",
     "Bash(git:*)",
-    "Bash(npm run content:check:*)",
+    "Bash(npm run content:check)",
   ],
   checador: ["Read", "Write", "Grep", "WebFetch", "Bash(gh pr diff:*)"],
   manutencao: [
@@ -26,7 +26,7 @@ const TOOLS: Record<string, string[]> = {
     "Glob",
     "WebFetch",
     "Bash(git:*)",
-    "Bash(npm run content:check:*)",
+    "Bash(npm run content:check)",
   ],
 };
 
@@ -140,11 +140,11 @@ test("settings deny edits outside content and dangerous commands", () => {
     assert.doesNotMatch(rule, /content|\(\/?data\/\*\*\)/);
 });
 
-test("checador never approves; the publish step adds checado", () => {
+test("checador never approves; the publish job adds checado", () => {
   const { meta, body } = readAgent("checador.md");
-  assert.doesNotMatch(body, /--approve|"APPROVE"/);
+  assert.doesNotMatch(body, /--approve|APPROVE|REQUEST_CHANGES|"event"/);
   assert.match(body, /`\.agent\/review\.json`/);
-  assert.match(body, /`event` is only `COMMENT` or `REQUEST_CHANGES`/);
+  assert.match(body, /There is no approve verdict/);
   assert.match(body, /adds the `checado` label/);
   assert.doesNotMatch(body, /gh pr diff <n> --/);
   assert.ok((meta.cannot as string[]).some((c) => c.startsWith("approve")));
