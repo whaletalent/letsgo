@@ -142,12 +142,14 @@ gh secret set TRAVELPAYOUTS_TOKEN --repo whaletalent/letsgo
 
 Without this secret, the data job skips cleanly.
 
-## 5. Optional: Cloudflare Workers AI keys (post covers)
+## 5. Cloudflare Workers AI keys (post covers)
 
 `CF_ACCOUNT_ID` and `CF_API_TOKEN` let the redator's `cover` job draw each new
 post's cover image with `flux-1-schnell`, which is on the Workers AI free tier.
-Without them the cover job makes no image, the PR still opens and the post
-shows the placeholder (see the runbook's "Covers" section).
+Set them before the first redator run. Without them the `cover` job warns
+that the secrets are missing and makes no image; the PR still opens, but every
+redator PR is red on the "every published post has a cover" test until a
+cover is added by hand (runbook, section 2.2.1).
 
 1. In the Cloudflare dashboard, copy the **Account ID** (Workers AI page or the
    account home).
@@ -187,4 +189,4 @@ again after a change to `labels.yml`.
 - [ ] `CLAUDE_CODE_OAUTH_TOKEN` set; `ANTHROPIC_API_KEY` not set; usage credits off
 - [ ] `TRAVELPAYOUTS_TOKEN` set (optional)
 - [ ] Labels synced with `scripts/sync-labels.ts`
-- [ ] Optional: `CF_ACCOUNT_ID` and `CF_API_TOKEN` set (token scoped to Workers AI Read/Edit, this account only); `IMAGE_ALLOW_PAID` not set
+- [ ] `CF_ACCOUNT_ID` and `CF_API_TOKEN` set (token scoped to Workers AI Read/Edit, this account only); `IMAGE_ALLOW_PAID` not set. Without them every redator PR opens red on the cover test until a cover is added (runbook 2.2.1)

@@ -99,11 +99,20 @@ article with `npm run dev` in this worktree (http://localhost:3000). Nothing is
 pushed. To discard it: `git checkout --detach origin/main && git branch -D agent/<issue>-<slug>`.
 
 Optional cover: with `CF_ACCOUNT_ID` and `CF_API_TOKEN` in a local, untracked
-`.env`, make it from the agent's `.agent/pr.json`:
+`.env`, install the generator's dependencies once in a venv (ignored by git):
 
 ```bash
-node scripts/images/cover.ts .agent/pr.json public/ilustracoes/posts/<slug>.jpg
+python3 -m venv .venv-images && .venv-images/bin/pip install --require-hashes -r scripts/images/requirements.txt
 ```
+
+Then make the cover from the agent's `.agent/pr.json` (`cover.ts` calls
+`python3`, so the venv goes first on `PATH`; `--env-file` passes the keys):
+
+```bash
+PATH="$PWD/.venv-images/bin:$PATH" node --env-file=.env scripts/images/cover.ts .agent/pr.json public/ilustracoes/posts/<slug>.jpg
+```
+
+To run the generator alone: `.venv-images/bin/python scripts/images/generate.py -o /tmp/x.jpg -m flux-1-schnell -- "<prompt>"`.
 
 CI re-encodes the image; locally the file is the generator's 1024x1024 JPEG,
 normally well under the 400 KB limit that `check-paths` enforces.

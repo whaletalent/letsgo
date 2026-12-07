@@ -76,16 +76,25 @@ calls `scripts/images/generate.py` with `-m flux-1-schnell`, and uploads the
 400 KB) and adds one bot commit. The keys are in `docs/agents-setup.md`, step 5.
 
 **Local test.** Put `CF_ACCOUNT_ID` and `CF_API_TOKEN` in a local, untracked
-`.env` (see `.env.example`), then:
+`.env` (see `.env.example`). Once, install the generator's dependencies in a
+venv (ignored by git), as the `cover` job does:
 
 ```bash
-python3 scripts/images/generate.py "<prompt>" -o /tmp/x.jpg -m flux-1-schnell
+python3 -m venv .venv-images && .venv-images/bin/pip install --require-hashes -r scripts/images/requirements.txt
 ```
 
-The full local path, from a redator `.agent/pr.json`:
+Then run the generator with that venv's python:
 
 ```bash
-node scripts/images/cover.ts .agent/pr.json /tmp/cover.jpg
+.venv-images/bin/python scripts/images/generate.py -o /tmp/x.jpg -m flux-1-schnell -- "<prompt>"
+```
+
+The full local path, from a redator `.agent/pr.json` (`cover.ts` calls
+`python3`, so the venv goes first on `PATH`; `--env-file` gives it the keys,
+which it checks before calling the generator):
+
+```bash
+PATH="$PWD/.venv-images/bin:$PATH" node --env-file=.env scripts/images/cover.ts .agent/pr.json /tmp/cover.jpg
 ```
 
 **First-run check in CI.** After the redator's first PR:
@@ -96,16 +105,24 @@ node scripts/images/cover.ts .agent/pr.json /tmp/cover.jpg
 - `check-paths` is green;
 - the post shows the cover in the preview, or after the merge.
 
-**A cover is missing** (generation failed or was refused). The PR still opens,
+**A cover is missing** (no Cloudflare secrets, generation failed or was
+refused, or the branch has no post named by the slug). The PR still opens,
 but `checks` is red on "every published post has a cover" until one is added.
-The `publish` job summary shows the reason (`warning: no cover: ...`). Fix it
-in one of two ways:
+The `publish` job summary shows the reason as a `warning: no cover: ...` line
+(`the cover job made no image (see its log)` when the `cover` job made none;
+its log then has the `::warning::`, for example the missing secrets), and the
+PR body ends with a `## Capa` note saying the PR came out without a cover. Fix
+it in one of two ways:
 
-- generate it locally with the command above, then commit the JPEG at exactly
-  `public/ilustracoes/posts/<slug>.jpg` on the PR branch (1024x1024 JPEG, at
-  most 400 KB; `check-paths` accepts exactly one added file there);
-- or add a hand cover for the slug to `POST_COVERS` in
-  `src/lib/illustrations.ts`.
+- preferred: generate it locally with the commands above, then commit the JPEG
+  at exactly `public/ilustracoes/posts/<slug>.jpg` on the PR branch (1024x1024
+  JPEG, at most 400 KB; `check-paths` accepts exactly one added file there);
+- or, in a separate PR to `main` (not on the `agent/*` branch, where
+  `check-paths` refuses changes to `src/` and other files under `public/`),
+  add both the image file under `public/ilustracoes/` and its `POST_COVERS`
+  entry for the slug in `src/lib/illustrations.ts` (the "every illustration
+  file exists" test needs the file). After it merges, update the agent branch
+  from `main`.
 
 ### 2.3 Checador
 

@@ -44,3 +44,5 @@ data/generated/
 
 # image generator usage log (scripts/images/generate.py)
 image-usage.csv
+# its local venv (docs/runbook.md, 2.2.1)
+.venv-images/
