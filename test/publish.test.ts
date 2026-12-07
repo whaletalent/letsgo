@@ -2,7 +2,6 @@
 // paths, and that model text only ever travels as data.
 import assert from "node:assert/strict";
 import { execFileSync, spawnSync } from "node:child_process";
-import { randomBytes } from "node:crypto";
 import {
   existsSync,
   mkdirSync,
@@ -856,14 +855,7 @@ test("redator: a refused cover still publishes, with a warning", async () => {
     Buffer.from([0xff, 0xd8, 0xff]),
     Buffer.alloc(64),
   ]);
-  // Pure noise: under 2 MB in, but still over 400 KB at quality 74.
-  const noise = await sharp(randomBytes(1100 * 1100 * 3), {
-    raw: { width: 1100, height: 1100, channels: 3 },
-  })
-    .jpeg({ quality: 70 })
-    .toBuffer();
   const cases: [Record<string, string>, RegExp][] = [
-    [{ COVER_FILE: coverFile(noise) }, /400 KB/],
     [{ COVER_FILE: coverFile(png) }, /not a JPEG/],
     [{ COVER_FILE: coverFile(big) }, /2 MB/],
     [{ COVER_FILE: coverFile(junk) }, /re-encode/],
@@ -894,6 +886,22 @@ test("addCover never replaces a cover the branch already has", async () => {
   assert.throws(
     () => addCover("agent/12-como-juntar", "como-juntar", file, BOT_ID, cwd),
     /already has/,
+  );
+  assert.equal(git(cwd, "rev-parse", "agent/12-como-juntar"), tip);
+});
+
+// The re-encoded size limit (400 KB by default) is a parameter, so the
+// refusal is tested without depending on how an image happens to encode.
+test("addCover refuses a re-encoded image over the size limit", async () => {
+  const { cwd } = repo();
+  const file = coverFile(await jpeg());
+  commit(cwd, "agent/12-como-juntar", { "content/guias/c.mdx": "c\n" });
+  const tip = git(cwd, "rev-parse", "HEAD");
+  git(cwd, "checkout", "-q", "main");
+  assert.throws(
+    () =>
+      addCover("agent/12-como-juntar", "como-juntar", file, BOT_ID, cwd, 1024),
+    /larger than 1 KB/,
   );
   assert.equal(git(cwd, "rev-parse", "agent/12-como-juntar"), tip);
 });

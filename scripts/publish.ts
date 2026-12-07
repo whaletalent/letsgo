@@ -293,13 +293,15 @@ export function checkCover(bytes: Buffer, max = COVER_MAX_IN): void {
 // token in its environment and a timeout), and committed with plumbing on a
 // temporary index, so the publish checkout, its index and the agent's
 // commits stay as they are, and no hook or attribute filter runs. Returns the new head, or
-// undefined when there is no file. Throws CoverError on any refusal.
+// undefined when there is no file. Throws CoverError on any refusal,
+// including a re-encoded image over maxBytes (400 KB by default).
 export function addCover(
   branch: string,
   slug: string,
   file: string,
   botId: string | undefined,
   cwd?: string,
+  maxBytes = COVER_MAX_OUT,
 ): string | undefined {
   if (!existsSync(file)) return undefined;
   if (!SLUG.test(slug)) throw new CoverError("bad slug");
@@ -338,7 +340,7 @@ export function addCover(
       throw new CoverError("could not re-encode the image");
     }
     const encoded = readFileSync(out);
-    checkCover(encoded, COVER_MAX_OUT);
+    checkCover(encoded, maxBytes);
 
     const name = "letsgo-bot[bot]";
     const email = `${botId}+letsgo-bot[bot]@users.noreply.github.com`;
