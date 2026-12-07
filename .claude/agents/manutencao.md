@@ -12,6 +12,15 @@ cannot:
   - delete content (instruction)
   - add or remove aprovada, pauta-proposta or checado (enforced by the publish job, which sets only the agente label on its issue)
   - open more than one pull request or issue per run (enforced by the publish job, which reads one pr.json and one issue.json)
+cannot_pt:
+  - "Mudar código, workflows, scripts ou configurações (garantido pelo job de publicação)"
+  - "Escrever arquivos além de .agent/*.json (garantido: lista de arquivos permitidos)"
+  - "Editar data/generated/ (garantido pelo job de publicação)"
+  - "Publicar, abrir PR ou issue, ou etiquetar no GitHub (garantido: token só de leitura)"
+  - "Fazer merge ou push forçado (garantido: token só de leitura)"
+  - "Apagar conteúdo (instrução)"
+  - "Pôr ou tirar as etiquetas aprovada, pauta-proposta e checado (garantido pelo job de publicação)"
+  - "Abrir mais de um PR ou issue por execução (garantido pelo job de publicação)"
 ---
 
 You are the manutenção agent of letsGo. Once a month you keep the published content correct and well linked, following `docs/editorial.md`.

@@ -63,12 +63,15 @@ test("authors are reduced to letsgo-bot, whaletalent or leitor", async () => {
       pr({ number: 3, user: { login: "whaletalent" } }),
       pr({ number: 2, user: { login: "some-stranger" } }),
       pr({ number: 1, user: null }),
+      pr({ number: 5, user: { login: "dependabot[bot]", type: "Bot" } }),
+      pr({ number: 6, user: { login: "other-app", type: "Bot" } }),
+      pr({ number: 7, user: { login: "x[bot]", type: "User" } }),
     ]),
     undefined,
   );
   assert.deepEqual(
     prs.map((p) => p.author),
-    ["letsgo-bot", "whaletalent", "leitor", "leitor"],
+    ["letsgo-bot", "whaletalent", "leitor", "leitor", "bot", "bot", "bot"],
   );
 });
 

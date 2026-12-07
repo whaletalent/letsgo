@@ -78,16 +78,16 @@ test.describe("/bastidores/", () => {
     await expect(tabs.nth(0)).toHaveAttribute("aria-selected", "true");
   });
 
-  test("the panel shows the model and cannot list from the agent config, never the tools", async ({
+  test("the panel shows the model and pt-BR limits from the agent config, never the tools", async ({
     page,
   }) => {
     await page.goto("/bastidores/");
-    await expect(page.getByTestId("agent-model")).toHaveText("sonnet");
+    await expect(page.getByTestId("agent-model")).toHaveText("Sonnet");
     await expect(page.getByTestId("agent-cannot")).toContainText(
-      "publish or label anything on GitHub",
+      "Publicar ou etiquetar qualquer coisa no GitHub",
     );
     await expect(page.getByTestId("agent-cannot")).toContainText(
-      "enforced by the read-only token",
+      "garantido: token só de leitura",
     );
     await expect(page.locator("main")).not.toContainText("WebSearch");
     await expect(page.locator("main")).not.toContainText("Bash(");

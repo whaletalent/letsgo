@@ -27,7 +27,7 @@ test("splitCannot separates the trailing enforcement tag", () => {
 test("parseAgent keeps model and cannot, and never exposes tools", () => {
   const a = parseAgent(
     "checador",
-    "---\nname: checador\ndescription: x\nmodel: sonnet\ntools: Read, Write\ncannot:\n  - approve (instruction)\n---\nbody",
+    "---\nname: checador\ndescription: x\nmodel: sonnet\ntools: Read, Write\ncannot:\n  - approve (instruction)\ncannot_pt:\n  - approve (instruction)\n---\nbody",
   );
   assert.equal(a.model, "sonnet");
   assert.deepEqual(a.cannot, [{ text: "approve", tag: "instruction" }]);

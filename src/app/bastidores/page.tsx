@@ -147,11 +147,11 @@ export default async function BastidoresPage() {
   const agents: AgentView[] = readAgents().map((a) => ({
     slug: a.slug,
     ...COPY[a.slug],
-    model: a.model,
+    model: a.model.charAt(0).toUpperCase() + a.model.slice(1),
     cannot: a.cannot,
   }));
   const known = counts.pitches + counts.inReview + counts.published > 0;
-  const stat = (n: number) => (known ? String(n) : "–");
+  const stat = (n: number) => String(n);
   const seeds =
     pitches.length > 0
       ? pitches.map((p) => ({ ref: `issue #${p.number}`, title: p.title }))
@@ -193,27 +193,35 @@ export default async function BastidoresPage() {
               Público · MIT
             </span>
           </div>
-          <dl className="grid grid-cols-3 gap-3">
-            {[
-              [stat(counts.pitches), "Pautas"],
-              [stat(counts.inReview), "Em revisão"],
-              [stat(counts.published), "Publicados"],
-            ].map(([n, label], i) => (
-              <div key={label} className="flex flex-col-reverse justify-end">
-                <dt className="mono mt-1 text-[11px] uppercase text-[#A9BBB7]">
-                  {label}
-                </dt>
-                <dd
-                  className={`serif text-[44px] leading-none ${i === 2 ? "text-accent" : ""}`}
-                >
-                  {n}
-                </dd>
-              </div>
-            ))}
-          </dl>
-          <p className="text-[13px] text-[#CFDAD7]">
-            Contagem do GitHub na hora do último deploy.
-          </p>
+          {known ? (
+            <dl className="grid grid-cols-3 gap-3">
+              {[
+                [stat(counts.pitches), "Pautas"],
+                [stat(counts.inReview), "Em revisão"],
+                [stat(counts.published), "Publicados"],
+              ].map(([n, label], i) => (
+                <div key={label} className="flex flex-col-reverse justify-end">
+                  <dt className="mono mt-1 text-[11px] uppercase text-[#A9BBB7]">
+                    {label}
+                  </dt>
+                  <dd
+                    className={`serif text-[44px] leading-none ${i === 2 ? "text-accent" : ""}`}
+                  >
+                    {n}
+                  </dd>
+                </div>
+              ))}
+            </dl>
+          ) : (
+            <p className="text-[15px] leading-normal text-[#CFDAD7]">
+              Contagem disponível depois do primeiro build com o GitHub.
+            </p>
+          )}
+          {known && (
+            <p className="text-[13px] text-[#CFDAD7]">
+              Contagem do GitHub na hora do último deploy.
+            </p>
+          )}
         </a>
       </header>
 

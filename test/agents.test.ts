@@ -216,3 +216,17 @@ test("CLAUDE.md stays short and points to the editorial manual", () => {
   assert.ok(text.trimEnd().split("\n").length <= 60);
   assert.match(text, /docs\/editorial\.md/);
 });
+
+for (const name of Object.keys(TOOLS)) {
+  test(`${name}: cannot_pt mirrors cannot, in pt-BR`, () => {
+    const { meta } = readAgent(`${name}.md`);
+    const en = meta.cannot as string[];
+    const pt = meta.cannot_pt as unknown;
+    assert.ok(Array.isArray(pt), `${name} has cannot_pt`);
+    assert.equal(pt.length, en.length);
+    for (const c of pt) {
+      assert.equal(typeof c, "string");
+      assert.match(c, /\((garantido[^)]*|instrução)\)$/, c);
+    }
+  });
+}

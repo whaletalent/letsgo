@@ -19,7 +19,7 @@ export type PullRequest = {
   number: number;
   title: string;
   state: "open" | "merged" | "closed";
-  author: "letsgo-bot" | "whaletalent" | "leitor";
+  author: "letsgo-bot" | "whaletalent" | "bot" | "leitor";
   url: string;
 };
 export type Pitch = { number: number; title: string; url: string };
@@ -72,6 +72,12 @@ function author(user: unknown): PullRequest["author"] {
   const login = isObj(user) ? user.login : undefined;
   if (login === "letsgo-bot") return "letsgo-bot";
   if (login === "whaletalent") return "whaletalent";
+  // Other bots (Dependabot and the like): never show their login.
+  if (
+    (typeof login === "string" && login.endsWith("[bot]")) ||
+    (isObj(user) && user.type === "Bot")
+  )
+    return "bot";
   return "leitor";
 }
 

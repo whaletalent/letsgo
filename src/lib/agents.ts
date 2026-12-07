@@ -1,6 +1,6 @@
 // Reads the agent definitions in .claude/agents/*.md at build time, so the
 // Bastidores page cannot drift from the real configuration. Server-only.
-// Only `model` and `cannot` are exposed: `tools` is deliberately dropped.
+// Only `model` and `cannot_pt` (as `cannot`) are exposed: `tools` is deliberately dropped.
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { parse } from "yaml";
@@ -25,7 +25,9 @@ export function parseAgent(slug: string, source: string): AgentDef {
   const m = /^---\r?\n([\s\S]*?)\r?\n---/.exec(source);
   if (!m) throw new Error(`${slug}: no frontmatter`);
   const fm = parse(m[1]) as Record<string, unknown>;
-  const cannot = Array.isArray(fm.cannot) ? fm.cannot.map(String) : [];
+  // The public page shows the pt-BR list; `cannot` (English) stays the
+  // reference for the agent itself.
+  const cannot = Array.isArray(fm.cannot_pt) ? fm.cannot_pt.map(String) : [];
   return {
     slug,
     name: typeof fm.name === "string" ? fm.name : slug,
