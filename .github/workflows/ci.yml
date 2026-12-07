@@ -62,7 +62,8 @@ jobs:
         run: docker run --rm -v "$PWD:/repo" --workdir /repo rhysd/actionlint:1.7.12@sha256:b1934ee5f1c509618f2508e6eb47ee0d3520686341fec936f3b79331f9315667 -color
 
   # Agent PRs (agent/* head or opened by the bot) may only touch content/ and
-  # data/ (never data/generated/). Runs on every PR so it can be required.
+  # data/ (never data/generated/), plus add their own cover image. Runs on
+  # every PR so it can be required.
   check-paths:
     if: github.event_name == 'pull_request'
     runs-on: ubuntu-latest
@@ -90,7 +91,8 @@ jobs:
         with:
           node-version-file: .nvmrc
       # No PR code runs here: no npm ci, no npx. The guard is read from the
-      # base revision and run by plain Node (built-in type stripping).
+      # base revision and run by plain Node (built-in type stripping). The
+      # head ref lets an agent/<n>-<slug> PR add its own cover, nothing else.
       - if: steps.agent.outputs.enforce == 'true'
         run: |
           set -euo pipefail
@@ -98,6 +100,7 @@ jobs:
           node "$RUNNER_TEMP/check-paths.ts" "origin/$BASE_REF"
         env:
           BASE_REF: ${{ github.base_ref }}
+          HEAD_REF: ${{ github.head_ref }}
 
   # Always runs so it can be a required check; skips inside when a PR does
   # not touch content/.

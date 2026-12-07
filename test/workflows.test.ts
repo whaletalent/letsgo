@@ -1637,3 +1637,16 @@ test("redator: publish downloads the cover before the write token, tolerating no
   assert.equal(env.COVER_FILE, "${{ runner.temp }}/cover/cover.jpg");
   assert.equal(env.BOT_ID, "${{ steps.bot.outputs.id }}");
 });
+
+// check-paths gets the head ref (for the agent's own cover) through env,
+// never interpolated into the script.
+test("ci: check-paths runs the base's guard with the head ref in env", () => {
+  const job = load("ci").jobs["check-paths"];
+  const step = job.steps.find((s) => /check-paths\.ts/.test(s.run ?? ""));
+  assert.ok(step, "guard step");
+  assert.deepEqual(step.env, {
+    BASE_REF: "${{ github.base_ref }}",
+    HEAD_REF: "${{ github.head_ref }}",
+  });
+  assert.doesNotMatch(String(step.run), /\$\{\{/);
+});
