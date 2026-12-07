@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
+import { CityImage } from "@/components/CityImage";
 import { CopyFeed } from "@/components/city/CopyFeed";
 import { RoutesTable } from "@/components/city/RoutesTable";
 import { WRAP } from "@/components/home/SectionHead";
@@ -59,6 +60,16 @@ export default async function CityPage({ params }: Props) {
           </h1>
         </div>
       </header>
+
+      <div className={`${WRAP} rise [animation-delay:220ms]`}>
+        <CityImage
+          slug={city.slug}
+          name={city.name}
+          ratio="21/9"
+          eager
+          className="!rounded-[28px]"
+        />
+      </div>
 
       <section className={`${WRAP} py-[clamp(56px,7vw,96px)]`}>
         <p className={eyebrow}>Rotas · preço ida e volta</p>

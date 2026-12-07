@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { withBase } from "@/lib/format";
 import { REPO_URL } from "@/lib/site";
 
 // `file` links point at other sites: plain <a>, href as is.
@@ -64,18 +65,28 @@ export function Footer() {
             ))}
           </div>
         </div>
-        <div
+        <img
+          src={withBase("/marca/letsgo-claro.svg")}
+          alt=""
           aria-hidden="true"
-          className="mt-[clamp(48px,6vw,80px)] mb-2 text-[clamp(110px,23vw,340px)] leading-[0.8] font-semibold tracking-[-0.06em] whitespace-nowrap"
-        >
-          lets
-          <span className="serif font-normal text-accent italic">Go</span>
-        </div>
+          width={703}
+          height={299}
+          className="mt-[clamp(48px,6vw,80px)] mb-6 h-auto w-[min(100%,760px)]"
+        />
         <div className="flex flex-wrap justify-between gap-3 border-t border-paper/[.14] pt-6 text-[13px] text-[#A9BBB7]">
           <span>
             © 2026 letsGo · projeto de portfólio, código aberto (MIT).
           </span>
-          <span>Sem afiliados, sem anúncios, sem cadastro.</span>
+          <span>
+            Sem afiliados, sem anúncios, sem cadastro. Fotos:{" "}
+            <Link
+              href="/sobre/#fotos"
+              className="lnk text-paper hover:text-paper"
+            >
+              <span className="u">Unsplash</span>
+            </Link>
+            .
+          </span>
         </div>
       </div>
     </footer>

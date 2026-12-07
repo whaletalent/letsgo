@@ -87,6 +87,25 @@ body {
   transition: transform 600ms var(--ease-out-expo);
 }
 
+/* Real photo in the same box as .ph; zooms a little when its card is hovered. */
+.photo {
+  background-color: #e2ece8;
+}
+.photo img {
+  transition: transform 700ms var(--ease-out-expo);
+}
+@media (hover: hover) and (pointer: fine) {
+  li:hover .photo img,
+  a:hover .photo img {
+    transform: scale(1.03);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .photo img {
+    transition: none;
+  }
+}
+
 .btn {
   cursor: pointer;
   -webkit-tap-highlight-color: transparent;

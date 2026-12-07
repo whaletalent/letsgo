@@ -1,13 +1,28 @@
 import type { Metadata } from "next";
-import { Placeholder } from "@/components/Placeholder";
+import { Picture } from "@/components/Picture";
+import { ABOUT, agentIcon } from "@/lib/illustrations";
 import { SuggestionForm } from "@/components/SuggestionForm";
+import { cityPhoto, photoSlugs } from "@/lib/photos";
 import { REPO_URL } from "@/lib/site";
+import { getCities, getDestinations } from "@/lib/data";
 
 export const metadata: Metadata = {
   title: "Sobre",
   description:
     "O letsGo é um projeto de portfólio: um blog de viagem barata e milhas, escrito por agentes de IA e aprovado por uma pessoa.",
 };
+
+function photoCredits() {
+  const names = Object.fromEntries(
+    [...getCities(), ...getDestinations()].map((p) => [p.slug, p.name]),
+  );
+  return photoSlugs().flatMap((slug) => {
+    const photo = cityPhoto(slug);
+    return photo && names[slug]
+      ? [{ slug, name: names[slug], unsplash: photo.unsplash }]
+      : [];
+  });
+}
 
 const MONEY = [
   {
@@ -117,15 +132,25 @@ export default function SobrePage() {
           className="rise grid min-w-0 flex-[1_1_380px] grid-cols-2 gap-3"
           style={{ animationDelay: "220ms" }}
         >
-          <Placeholder
+          <Picture
+            {...ABOUT.mapa}
             label="Foto · mapa"
+            eager
             ratio="3/4"
             className="!rounded-[999px_999px_24px_24px]"
           />
           <div className="flex flex-col gap-3 pt-12">
-            <Placeholder label="Foto · estrada" ratio="1/1" round />
-            <Placeholder
+            <Picture
+              {...ABOUT.estrada}
+              label="Foto · estrada"
+              eager
+              ratio="1/1"
+              round
+            />
+            <Picture
+              {...ABOUT.cartao}
               label="Foto · cartão de embarque"
+              eager
               ratio="1/1"
               className="!rounded-3xl"
             />
@@ -219,11 +244,14 @@ export default function SobrePage() {
                 key={t.name}
                 className="flex flex-col gap-3 rounded-[28px] bg-white p-5"
               >
-                <Placeholder
+                <Picture
+                  src={agentIcon(t.name)?.src}
+                  alt=""
+                  decorative
                   label="Ícone · agente"
                   ratio="1/1"
                   round
-                  className="mx-auto w-full"
+                  className="mx-auto w-full [&_img]:scale-[1.3]"
                 />
                 <h3 className="mt-2 text-center text-lg font-semibold">
                   {t.name}
@@ -232,7 +260,8 @@ export default function SobrePage() {
               </li>
             ))}
             <li className="flex flex-col gap-3 rounded-[28px] bg-white p-5">
-              <Placeholder
+              <Picture
+                {...ABOUT.editor}
                 label="Foto · editor"
                 ratio="1/1"
                 round
@@ -304,6 +333,28 @@ export default function SobrePage() {
             <span className="u">github.com/whaletalent/letsgo</span>
           </a>
         </p>
+      </section>
+
+      <section
+        id="fotos"
+        className="mx-auto max-w-[1100px] scroll-mt-28 px-[clamp(16px,3vw,40px)] pb-[clamp(72px,9vw,130px)]"
+      >
+        <h2 className="serif mb-4 text-[clamp(32px,4vw,52px)] leading-[0.95]">
+          Créditos das fotos
+        </h2>
+        <p className="mb-6 max-w-[60ch] text-base text-muted">
+          As fotos das cidades vêm do Unsplash, de uso livre. Cada nome leva à
+          foto original, com o nome de quem a fez.
+        </p>
+        <ul className="flex flex-wrap gap-x-5 gap-y-2 text-[15px]">
+          {photoCredits().map((c) => (
+            <li key={c.slug}>
+              <a href={c.unsplash} className="lnk">
+                <span className="u">{c.name}</span>
+              </a>
+            </li>
+          ))}
+        </ul>
       </section>
     </main>
   );

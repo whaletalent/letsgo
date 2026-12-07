@@ -3,7 +3,8 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { MDXContent } from "@/components/mdx/MDXContent";
 import { Summary, tocItems } from "@/components/mdx/components";
-import { Placeholder } from "@/components/Placeholder";
+import { Picture } from "@/components/Picture";
+import { postCover } from "@/lib/illustrations";
 import { PostCard } from "@/components/PostCard";
 import { ProcessCard } from "@/components/post/ProcessCard";
 import { ReadingProgress } from "@/components/post/ReadingProgress";
@@ -90,8 +91,11 @@ export default async function PostPage({ params }: Props) {
           {post.description}
         </p>
         <div className="rise flex flex-wrap items-center gap-3.5 border-t border-ink/15 pt-6 [animation-delay:240ms]">
-          <Placeholder
+          <Picture
+            src={"author" in post ? undefined : "/marca/agentes.svg"}
+            alt=""
             label={`Foto · ${author}`}
+            decorative
             ratio="1/1"
             round
             className="size-12"
@@ -107,8 +111,11 @@ export default async function PostPage({ params }: Props) {
       </header>
 
       <div className="mx-auto max-w-[1320px] px-[clamp(16px,3vw,40px)]">
-        <Placeholder
+        <Picture
+          src={postCover(post.slug)?.src}
+          alt={postCover(post.slug)?.alt ?? post.title}
           label={`Foto · ${post.title}`}
+          eager
           ratio="21/9"
           className="rise !rounded-[32px] [animation-delay:280ms]"
         />

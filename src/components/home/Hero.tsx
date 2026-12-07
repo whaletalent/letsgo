@@ -3,10 +3,16 @@
 import { useEffect, useState } from "react";
 import { useCity } from "@/components/city/CityProvider";
 import { Chip } from "@/components/Chip";
-import { Placeholder } from "@/components/Placeholder";
+import { CityImage } from "@/components/CityImage";
 import { formatDate, formatMiles } from "@/lib/format";
 import { estimateLabel } from "@/lib/honesty";
 import Link from "next/link";
+
+// Plane from the letsGo logo (public/marca/letsgo.svg), 118×102 box.
+const PLANE_BODY =
+  "M29.8668 14.1893L22.5614 16.4441L22.5517 16.4625C21.3847 16.8228 20.3508 17.521 19.5806 18.4688C18.8105 19.4167 18.3386 20.5716 18.2248 21.7876C18.111 23.0036 18.3603 24.2261 18.9412 25.3004C19.5221 26.3747 20.4086 27.2527 21.4884 27.8232L50.9606 44.5761L44.1962 70.4678C43.6564 72.5085 43.8257 74.6721 44.6764 76.6041C45.5271 78.536 47.0088 80.1217 48.8787 81.1014L56.8394 85.3069L72.3792 55.891L95.545 67.9679C100.104 70.3765 105.78 68.6247 108.189 64.0653L117.416 46.5996L109.639 42.4913C108.388 41.8308 106.867 42.0851 105.895 43.1237L100.205 49.2653L36.9952 14.851C34.789 13.6855 32.255 13.4521 29.8668 14.1893Z";
+const PLANE_WING =
+  "M63.0032 22.878L75.4483 8.99922C78.2741 5.86268 82.8727 4.97709 86.656 6.89521L94.8716 11.0605L83.5886 33.3149L63.0032 22.878Z";
 
 const ORBIT = "M618 300a318 170 0 1 1-636 0a318 170 0 1 1 636 0";
 
@@ -111,10 +117,12 @@ export function Hero({
         style={{ animationDelay: "200ms" }}
       >
         <div className="relative aspect-square w-[min(100%,600px)]">
-          <Placeholder
-            label="Foto · destino"
+          <CityImage
+            slug="lisboa"
+            name="Lisboa"
             ratio="1/1"
             round
+            eager
             className="absolute inset-[8%]"
           />
           <svg
@@ -134,15 +142,12 @@ export function Hero({
                 strokeDasharray="2 7"
               />
               <g transform={reduced ? "translate(618 300)" : undefined}>
-                <circle r="16" fill="#10201F" />
-                <path
-                  d="M-7 0h14M2-5l5 5-5 5"
-                  stroke="#F2603F"
-                  strokeWidth="2.2"
-                  fill="none"
-                  strokeLinecap="round"
-                  strokeLinejoin="round"
-                />
+                {/* The letsGo plane; its nose points up-left in the source,
+                    so it is turned to face +x, the direction of travel. */}
+                <g transform="rotate(150) scale(0.5) translate(-67.5 -45)">
+                  <path d={PLANE_BODY} fill="#00BCA9" fillRule="evenodd" />
+                  <path d={PLANE_WING} fill="#00BCA9" />
+                </g>
                 {reduced ? null : (
                   <animateMotion
                     dur="16s"
