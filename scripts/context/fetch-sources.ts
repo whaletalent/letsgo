@@ -255,23 +255,96 @@ function cleanUrl(raw: string): string {
   }
 }
 
-/** URLs from the PR body's `## Números` table, deduplicated, in order. */
-export function parseNumerosUrls(prBody: string): string[] {
+const URL_RE = /https?:\/\/[^\s|<>\][]+/;
+const DEF_RE =
+  /^\s*(?:-\s+)?([A-Za-z][\w.-]{0,30})\s*[=:]\s*(https?:\/\/\S+)\s*$/;
+
+function cells(line: string): string[] {
+  const inner = line
+    .trim()
+    .replace(/^\|/, "")
+    .replace(/(?<!\\)\|$/, "");
+  return inner.split(/(?<!\\)\|/).map((c) => c.replace(/\\\|/g, "|").trim());
+}
+
+const isSeparator = (line: string | undefined): boolean =>
+  line !== undefined &&
+  line.trim().startsWith("|") &&
+  cells(line).every((c) => /^:?-+:?$/.test(c));
+
+function quotesOf(cell: string): string[] {
+  const found = [...cell.matchAll(/"([^"]*)"|\u201c([^\u201d]*)\u201d/g)]
+    .map((m) => (m[1] ?? m[2]).trim())
+    .filter(Boolean);
+  if (found.length) return found;
+  return cell ? [cell] : [];
+}
+
+/** The `## Números` section: alias definitions and one entry per table row. */
+function numerosSection(prBody: string): {
+  defs: Map<string, string>;
+  rows: { url: string; quotes: string[] }[];
+  tableUrls: string[];
+} {
   const lines = prBody.normalize("NFC").split(/\r?\n/);
   const start = lines.findIndex((l) => /^##\s+Números\b/.test(l.trim()));
-  if (start < 0) return [];
-  const urls: string[] = [];
+  const defs = new Map<string, string>();
+  if (start < 0) return { defs, rows: [], tableUrls: [] };
+  const body: string[] = [];
   for (const line of lines.slice(start + 1)) {
     if (/^#{1,6}\s/.test(line.trim())) break;
-    if (!line.trim().startsWith("|")) continue;
-    const text = line.replace(/\\\|/g, "|");
-    for (const m of text.matchAll(/https?:\/\/[^\s|<>\][]+/g)) {
-      const url = cleanUrl(m[0]);
-      if (url && !urls.includes(url)) urls.push(url);
-      if (urls.length >= MAX_URLS) return urls;
-    }
+    body.push(line);
   }
-  return urls;
+  const table: { urls: string[]; source: string; quotes: string[] | null }[] =
+    [];
+  body.forEach((line, i) => {
+    if (!line.trim().startsWith("|")) {
+      const m = DEF_RE.exec(line);
+      if (m) defs.set(m[1], cleanUrl(m[2]));
+      return;
+    }
+    // Every URL on a table line counts as a source to fetch, as before.
+    const text = line.replace(/\\\|/g, "|");
+    const urls = [...text.matchAll(new RegExp(URL_RE, "g"))].map((m) =>
+      cleanUrl(m[0]),
+    );
+    const isRow = !(isSeparator(line) || isSeparator(body[i + 1]));
+    const c = cells(line);
+    table.push({
+      urls,
+      source: c[1] ?? "",
+      quotes: isRow ? quotesOf(c[2] ?? "") : null,
+    });
+  });
+  const rows: { url: string; quotes: string[] }[] = [];
+  const tableUrls: string[] = [];
+  for (const t of table) {
+    tableUrls.push(...t.urls.filter(Boolean));
+    if (!t.quotes) continue;
+    const m = URL_RE.exec(t.source);
+    const url = m ? cleanUrl(m[0]) : defs.get(t.source);
+    if (!url) continue;
+    rows.push({ url, quotes: t.quotes });
+    tableUrls.push(url);
+  }
+  return { defs, rows, tableUrls };
+}
+
+/** One entry per `## Números` row whose source (URL or alias) resolves. */
+export function parseNumerosRows(
+  prBody: string,
+): { url: string; quotes: string[] }[] {
+  return numerosSection(prBody).rows;
+}
+
+/** URLs from the PR body's `## Números` section, deduplicated, in order. */
+export function parseNumerosUrls(prBody: string): string[] {
+  const { defs, tableUrls } = numerosSection(prBody);
+  const urls: string[] = [];
+  for (const url of [...tableUrls, ...defs.values()]) {
+    if (!urls.includes(url)) urls.push(url);
+  }
+  return urls.slice(0, MAX_URLS);
 }
 
 // The URLs to fetch. `--file <path>`: the PR body, and only the URLs in its

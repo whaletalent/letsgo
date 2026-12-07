@@ -6,6 +6,7 @@ import {
   fetchSources,
   isBlockedUrl,
   MAX_BYTES,
+  parseNumerosRows,
   parseNumerosUrls,
   sourceUrls,
   readCapped,
@@ -201,6 +202,48 @@ test("parseNumerosUrls extracts URLs from the Números table only", () => {
     "https://b.org/p",
   ]);
   assert.deepEqual(parseNumerosUrls("sem tabela"), []);
+});
+
+const aliasBody = `## Números
+
+R400 = https://a.gov/400
+- R813: https://a.gov/813
+
+| número | fonte URL | trecho |
+| --- | --- | --- |
+| 7 dias | R400 | "O prazo será de 7 (sete) dias" |
+| 2 horas | R813 | “espera superior a 2 (duas) horas” |
+| 3 | R400 | "um"; "dois" |
+| 4 | [link](https://b.org/p) | sem aspas |
+| 5 | R999 | "x" |
+
+## SEO
+
+R999 = https://seo.example/no
+`;
+
+test("parseNumerosRows resolves aliases and attaches quotes", () => {
+  assert.deepEqual(parseNumerosRows(aliasBody), [
+    { url: "https://a.gov/400", quotes: ["O prazo será de 7 (sete) dias"] },
+    { url: "https://a.gov/813", quotes: ["espera superior a 2 (duas) horas"] },
+    { url: "https://a.gov/400", quotes: ["um", "dois"] },
+    { url: "https://b.org/p", quotes: ["sem aspas"] },
+  ]);
+});
+
+test("parseNumerosRows ignores definitions outside the section", () => {
+  assert.equal(
+    parseNumerosRows(aliasBody).some((r) => r.url.includes("seo.example")),
+    false,
+  );
+});
+
+test("parseNumerosUrls includes alias definitions, deduplicated", () => {
+  assert.deepEqual(parseNumerosUrls(aliasBody), [
+    "https://a.gov/400",
+    "https://a.gov/813",
+    "https://b.org/p",
+  ]);
 });
 
 test("upcomingHolidays takes the next 12 across the year boundary", async () => {
