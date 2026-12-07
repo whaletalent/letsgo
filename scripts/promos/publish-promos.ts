@@ -2,8 +2,9 @@
 // reachable https cards reach the site. Runs in the publish job on agent
 // output, so every value is untrusted: the agent never sets `source` or
 // `checkedAt` (both are refused), URLs go through the SSRF guard in
-// fetch-sources (every redirect hop re-checked), and one bad item never fails
-// the run.
+// fetch-sources (every redirect hop re-checked). Only the top-level shape
+// (`{ items: [...] }`, at most 12) fails the run; an item that breaks the
+// strict item schema is dropped on its own, as is any that fails a link check.
 //
 // usage: publish-promos.ts <agent json> <out json>
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
@@ -25,19 +26,16 @@ import {
 const MAX_IN = 12;
 const MAX_OUT = 8;
 
-export const agentPromosSchema = z
-  .object({
-    items: z
-      .array(
-        promoSchema
-          .pick({ title: true, highlight: true, url: true, validUntil: true })
-          .strict(),
-      )
-      .max(MAX_IN),
-  })
+export const agentItemSchema = promoSchema
+  .pick({ title: true, highlight: true, url: true, validUntil: true })
   .strict();
 
-type AgentItem = z.infer<typeof agentPromosSchema>["items"][number];
+/** The top-level shape only; items are validated one by one afterwards. */
+export const agentPromosSchema = z
+  .object({ items: z.array(z.unknown()).max(MAX_IN) })
+  .strict();
+
+type AgentItem = z.infer<typeof agentItemSchema>;
 
 function httpsHost(raw: string): string | undefined {
   try {
@@ -105,7 +103,16 @@ export async function runPublishPromos(
     );
     return 1;
   }
-  const items = await checkPromos(agent.items, deps.get, deps.today);
+  const valid: AgentItem[] = [];
+  for (const raw of agent.items) {
+    const r = agentItemSchema.safeParse(raw);
+    if (r.success) valid.push(r.data);
+  }
+  const dropped = agent.items.length - valid.length;
+  if (dropped > 0) {
+    console.log(`publish-promos: ${dropped} invalid item(s) dropped.`);
+  }
+  const items = await checkPromos(valid, deps.get, deps.today);
   if (items.length === 0) {
     console.log("publish-promos: no promo survived; nothing written.");
     return 0;

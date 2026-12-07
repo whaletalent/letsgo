@@ -2,8 +2,9 @@ import assert from "node:assert/strict";
 import { existsSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { test } from "node:test";
+import { mock, test } from "node:test";
 import {
+  agentItemSchema,
   agentPromosSchema,
   checkPromos,
   runPublishPromos,
@@ -158,27 +159,22 @@ test("keeps the first 8 survivors in order", async () => {
   );
 });
 
-test("agent schema refuses source, checkedAt, extra keys and >12 items", () => {
+test("item schema refuses source, checkedAt, extra keys and non-https urls", () => {
+  assert.ok(agentItemSchema.safeParse(item("a")).success);
+  for (const extra of [
+    { source: "evil.com" },
+    { checkedAt: "2026-01-01" },
+    { url: "http://example.com" },
+  ])
+    assert.ok(!agentItemSchema.safeParse(item("a", extra)).success);
+});
+
+test("file schema is strict on shape and caps at 12 items", () => {
   assert.ok(agentPromosSchema.safeParse({ items: [item("a")] }).success);
-  assert.ok(
-    !agentPromosSchema.safeParse({
-      items: [item("a", { source: "evil.com" })],
-    }).success,
-  );
-  assert.ok(
-    !agentPromosSchema.safeParse({
-      items: [item("a", { checkedAt: "2026-01-01" })],
-    }).success,
-  );
   assert.ok(!agentPromosSchema.safeParse({ items: [item("a")], x: 1 }).success);
   assert.ok(
     !agentPromosSchema.safeParse({
       items: Array.from({ length: 13 }, (_, i) => item(String(i))),
-    }).success,
-  );
-  assert.ok(
-    !agentPromosSchema.safeParse({
-      items: [item("a", { url: "http://example.com" })],
     }).success,
   );
 });
@@ -207,14 +203,48 @@ test("CLI core with 0 survivors writes nothing and exits 0", async () => {
   assert.equal(existsSync(out), false);
 });
 
-test("CLI core: bad JSON or schema exits 1 with no output", async () => {
+test("CLI core: bad JSON or top-level shape exits 1 with no output", async () => {
   for (const content of [
     "{nope",
-    JSON.stringify({ items: [item("a", { source: "x.com" })] }),
+    JSON.stringify({ items: "nope" }),
+    JSON.stringify({
+      items: Array.from({ length: 13 }, (_, i) => item(`n${i}`)),
+    }),
+    JSON.stringify({ items: [item("a")], extra: 1 }),
   ]) {
     const { input, out } = setup(content);
     const code = await runPublishPromos(input, out, { get: ok, today: TODAY });
     assert.equal(code, 1);
     assert.equal(existsSync(out), false);
   }
+});
+
+test("CLI core: an invalid item is dropped, the valid ones survive", async () => {
+  const { input, out } = setup(
+    JSON.stringify({
+      items: [
+        item("a"),
+        item("b", { title: "x".repeat(41) }),
+        item("c", { source: "evil.com" }),
+        item("d", { validUntil: "2026-12-31T10:00:00Z" }),
+        "nope",
+        item("e"),
+      ],
+    }),
+  );
+  const logs: string[] = [];
+  const spy = mock.method(console, "log", (m: string) => logs.push(m));
+  let code;
+  try {
+    code = await runPublishPromos(input, out, { get: ok, today: TODAY });
+  } finally {
+    spy.mock.restore();
+  }
+  assert.equal(code, 0);
+  const file = JSON.parse(readFileSync(out, "utf8"));
+  assert.deepEqual(
+    file.items.map((i: { url: string }) => i.url),
+    ["https://example.com/a", "https://example.com/e"],
+  );
+  assert.ok(logs.some((l) => /4 invalid item\(s\) dropped/.test(l)));
 });
