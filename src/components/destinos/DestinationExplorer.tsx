@@ -3,7 +3,7 @@
 import { useState } from "react";
 import { useCity } from "@/components/city/CityProvider";
 import { Chip } from "@/components/Chip";
-import { Placeholder } from "@/components/Placeholder";
+import { CityImage } from "@/components/CityImage";
 import { Button } from "@/components/Button";
 import { SaveButton } from "@/components/SaveButton";
 import { reachable } from "@/lib/calc/budget";
@@ -143,7 +143,7 @@ export function DestinationExplorer({
           {shown.map((d) => (
             <li key={d.slug} className="flex flex-col gap-3.5">
               <div className="relative">
-                <Placeholder label={`Foto · ${d.name}`} decorative />
+                <CityImage slug={d.slug} name={d.name} decorative />
                 <SaveButton
                   kind="destino"
                   slug={d.slug}

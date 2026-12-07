@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import { useCity } from "@/components/city/CityProvider";
-import { Placeholder } from "@/components/Placeholder";
+import { CityImage } from "@/components/CityImage";
 import { reachable } from "@/lib/calc/budget";
 import type { Destination } from "@/lib/data";
 import { formatDate, formatMiles } from "@/lib/format";
@@ -83,8 +83,9 @@ export function BudgetExplorer({
                 }`}
               >
                 <div className="relative">
-                  <Placeholder
-                    label={`Foto · ${d.name}`}
+                  <CityImage
+                    slug={d.slug}
+                    name={d.name}
                     decorative
                     className="!rounded-[14px]"
                   />

@@ -1,13 +1,27 @@
 import type { Metadata } from "next";
 import { Placeholder } from "@/components/Placeholder";
 import { SuggestionForm } from "@/components/SuggestionForm";
+import { cityPhoto, photoSlugs } from "@/lib/photos";
 import { REPO_URL } from "@/lib/site";
+import { getCities, getDestinations } from "@/lib/data";
 
 export const metadata: Metadata = {
   title: "Sobre",
   description:
     "O letsGo é um projeto de portfólio: um blog de viagem barata e milhas, escrito por agentes de IA e aprovado por uma pessoa.",
 };
+
+function photoCredits() {
+  const names = Object.fromEntries(
+    [...getCities(), ...getDestinations()].map((p) => [p.slug, p.name]),
+  );
+  return photoSlugs().flatMap((slug) => {
+    const photo = cityPhoto(slug);
+    return photo && names[slug]
+      ? [{ slug, name: names[slug], unsplash: photo.unsplash }]
+      : [];
+  });
+}
 
 const MONEY = [
   {
@@ -304,6 +318,28 @@ export default function SobrePage() {
             <span className="u">github.com/whaletalent/letsgo</span>
           </a>
         </p>
+      </section>
+
+      <section
+        id="fotos"
+        className="mx-auto max-w-[1100px] scroll-mt-28 px-[clamp(16px,3vw,40px)] pb-[clamp(72px,9vw,130px)]"
+      >
+        <h2 className="serif mb-4 text-[clamp(32px,4vw,52px)] leading-[0.95]">
+          Créditos das fotos
+        </h2>
+        <p className="mb-6 max-w-[60ch] text-base text-muted">
+          As fotos das cidades vêm do Unsplash, de uso livre. Cada nome leva à
+          foto original, com o nome de quem a fez.
+        </p>
+        <ul className="flex flex-wrap gap-x-5 gap-y-2 text-[15px]">
+          {photoCredits().map((c) => (
+            <li key={c.slug}>
+              <a href={c.unsplash} className="lnk">
+                <span className="u">{c.name}</span>
+              </a>
+            </li>
+          ))}
+        </ul>
       </section>
     </main>
   );

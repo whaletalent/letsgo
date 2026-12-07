@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { withBase } from "@/lib/format";
 import { useEffect, useId, useRef, useState } from "react";
 import { CityPicker } from "@/components/city/CityPicker";
 import { useCity } from "@/components/city/CityProvider";
@@ -53,26 +54,13 @@ export function Nav() {
           aria-label="letsGo, início"
           className="flex items-center gap-2.5"
         >
-          <span className="flex size-[34px] items-center justify-center rounded-full bg-ink">
-            <svg
-              width="16"
-              height="16"
-              viewBox="0 0 24 24"
-              fill="none"
-              stroke="#F2603F"
-              strokeWidth="2.4"
-              strokeLinecap="round"
-              strokeLinejoin="round"
-              aria-hidden="true"
-            >
-              <path d="M7 17 17 7" />
-              <path d="M8 7h9v9" />
-            </svg>
-          </span>
-          <span className="text-[22px] font-semibold tracking-[-0.03em]">
-            lets
-            <span className="serif text-[26px] font-normal italic">Go</span>
-          </span>
+          <img
+            src={withBase("/marca/letsgo.svg")}
+            alt=""
+            width={96}
+            height={41}
+            className="h-[38px] w-auto"
+          />
         </Link>
         <div className="desk ml-7 flex gap-1 text-[15px] font-medium">
           {links.map((l) => (
