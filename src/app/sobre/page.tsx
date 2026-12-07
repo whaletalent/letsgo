@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
-import { Placeholder } from "@/components/Placeholder";
+import { Picture } from "@/components/Picture";
+import { ABOUT, agentIcon } from "@/lib/illustrations";
 import { SuggestionForm } from "@/components/SuggestionForm";
 import { cityPhoto, photoSlugs } from "@/lib/photos";
 import { REPO_URL } from "@/lib/site";
@@ -131,15 +132,25 @@ export default function SobrePage() {
           className="rise grid min-w-0 flex-[1_1_380px] grid-cols-2 gap-3"
           style={{ animationDelay: "220ms" }}
         >
-          <Placeholder
+          <Picture
+            {...ABOUT.mapa}
             label="Foto · mapa"
+            eager
             ratio="3/4"
             className="!rounded-[999px_999px_24px_24px]"
           />
           <div className="flex flex-col gap-3 pt-12">
-            <Placeholder label="Foto · estrada" ratio="1/1" round />
-            <Placeholder
+            <Picture
+              {...ABOUT.estrada}
+              label="Foto · estrada"
+              eager
+              ratio="1/1"
+              round
+            />
+            <Picture
+              {...ABOUT.cartao}
               label="Foto · cartão de embarque"
+              eager
               ratio="1/1"
               className="!rounded-3xl"
             />
@@ -233,11 +244,14 @@ export default function SobrePage() {
                 key={t.name}
                 className="flex flex-col gap-3 rounded-[28px] bg-white p-5"
               >
-                <Placeholder
+                <Picture
+                  src={agentIcon(t.name)?.src}
+                  alt=""
+                  decorative
                   label="Ícone · agente"
                   ratio="1/1"
                   round
-                  className="mx-auto w-full"
+                  className="mx-auto w-full [&_img]:scale-[1.3]"
                 />
                 <h3 className="mt-2 text-center text-lg font-semibold">
                   {t.name}
@@ -246,7 +260,8 @@ export default function SobrePage() {
               </li>
             ))}
             <li className="flex flex-col gap-3 rounded-[28px] bg-white p-5">
-              <Placeholder
+              <Picture
+                {...ABOUT.editor}
                 label="Foto · editor"
                 ratio="1/1"
                 round
