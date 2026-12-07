@@ -44,8 +44,8 @@ jobs:
           npx velite build --strict
           npx tsx scripts/context/pauteiro.ts
 
-      # Commits are made as the App's bot user. The action also sets git's user
-      # from bot_id/bot_name, so both point at the same identity.
+      # The App's bot user id, for the action's bot_id. This agent makes no
+      # commits; git's user is set to the same identity all the same.
       - name: Configure the bot identity
         id: identity
         env:
@@ -59,17 +59,35 @@ jobs:
           echo "id=$id" >> "$GITHUB_OUTPUT"
 
       # Post-agent steps run only this copy, taken before the agent starts, with
-      # plain node: nothing the agent could have written runs after it. The base
-      # commit is recorded too, to bundle the agent's commits on top of it.
+      # plain node: nothing the agent could have written runs after it.
       - name: Keep a copy of the post-agent scripts
         id: tools
         run: |
           set -euo pipefail
           mkdir -p "$RUNNER_TEMP/agent-tools"
           cp scripts/usage-summary.ts "$RUNNER_TEMP/agent-tools/"
-          echo "base=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
           # The workspace as it is before the agent, for the check after it.
           git -c core.fsmonitor=false -c core.hooksPath=/dev/null status --porcelain=v1 -z --ignored --ignore-submodules=all > "$RUNNER_TEMP/agent-tools/status-before"
+
+      # Claude Code refuses CLAUDE_CODE_SUBPROCESS_ENV_SCRUB=1 without
+      # bubblewrap, and the action installs it only when allowed_non_write_users
+      # is set (not here). These are the action's own commands (action.yml,
+      # "Install subprocess isolation dependencies"), except that a failure
+      # fails the job instead of leaving the scrub to fail later.
+      - name: Install bubblewrap for the env scrub
+        run: |
+          set -euo pipefail
+          for i in 1 2 3; do
+            sudo apt-get update -qq && sudo apt-get install -y --no-install-recommends bubblewrap socat && break
+            echo "apt-get attempt $i failed, retrying..."
+            sleep 5
+          done
+          command -v bwrap >/dev/null || { echo "bubblewrap is not installed" >&2; exit 1; }
+          # Ubuntu 24.04+ restricts unprivileged user namespaces via AppArmor.
+          # The sysctl doesn't exist on older kernels — that's fine.
+          if [ -f /proc/sys/kernel/apparmor_restrict_unprivileged_userns ]; then
+            sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
+          fi
 
       # The session runs as the pauteiro agent (--agent), so --max-turns bounds all
       # of its work. --permission-mode default denies anything not allowed below
@@ -258,12 +276,10 @@ jobs:
           EXECUTION_FILE: ${{ steps.claude.outputs.execution_file }}
         run: node "$RUNNER_TEMP/agent-tools/usage-summary.ts" "$EXECUTION_FILE" >> "$GITHUB_STEP_SUMMARY"
 
-      # The publish job gets only these files (and a bundle of the agent's
-      # commits on the base), and treats them as untrusted data.
+      # The publish job gets only these files, and treats them as untrusted
+      # data.
       - name: Collect the agent's output
         if: steps.claude.outcome == 'success'
-        env:
-          BASE: ${{ steps.tools.outputs.base }}
         run: |
           set -euo pipefail
           out="$RUNNER_TEMP/agent-output"

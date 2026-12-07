@@ -285,6 +285,8 @@ const GH_WRITE =
   /gh (issue|pr) (create|edit|comment|review|close|merge|reopen|delete|ready)|gh (api|label|release|repo|workflow|secret)|git push/;
 
 const ALL = ["pauteiro", "redator", "checador", "manutencao", "relatorio"];
+// The agents that commit, so their commits go out as a bundle.
+const COMMITS: string[] = ["redator", "manutencao"];
 
 for (const [name, spec] of Object.entries(AGENTS)) {
   test(`${name}: agent step limits and allow-list`, () => {
@@ -452,13 +454,49 @@ for (const [name, spec] of Object.entries(AGENTS)) {
       run,
       /cp scripts\/usage-summary\.ts "\$RUNNER_TEMP\/agent-tools\/"/,
     );
-    assert.match(run, /echo "base=\$\(git rev-parse HEAD\)"/);
+    // Only the agents that commit need the base, for the bundle.
+    if (COMMITS.includes(name))
+      assert.match(run, /echo "base=\$\(git rev-parse HEAD\)"/);
+    else {
+      assert.doesNotMatch(run, /base=/);
+      assert.doesNotMatch(read(name), /steps\.tools\.outputs\.base|\bBASE:/);
+      assert.doesNotMatch(
+        read(name),
+        /Commits are made|bundle the agent|bundle of the agent/,
+      );
+    }
     assert.ok(all.indexOf(copy!) < all.indexOf(step), "copy before the agent");
     assert.equal(
       usage.env?.EXECUTION_FILE,
       "${{ steps.claude.outputs.execution_file }}",
     );
     assert.ok(all.indexOf(usage) > all.indexOf(step));
+  });
+
+  // Claude Code refuses CLAUDE_CODE_SUBPROCESS_ENV_SCRUB=1 without
+  // bubblewrap, and the action installs it only for allowed_non_write_users.
+  test(`${name}: bubblewrap is installed before the agent, as the action does`, () => {
+    const { before } = agentJob(load(name));
+    const step = claudeStep(load(name));
+    assert.equal(step.with?.allowed_non_write_users, undefined);
+    const install = before.find(
+      (s) => s.name === "Install bubblewrap for the env scrub",
+    );
+    assert.ok(install, "bubblewrap step before the agent");
+    const run = String(install.run);
+    assert.match(
+      run,
+      /sudo apt-get update -qq && sudo apt-get install -y --no-install-recommends bubblewrap socat/,
+    );
+    assert.match(
+      run,
+      /sudo sysctl -w kernel\.apparmor_restrict_unprivileged_userns=0/,
+    );
+    assert.match(run, /command -v bwrap/);
+    // Trusted: no secrets, no tokens, no expressions.
+    assert.equal(install.env, undefined);
+    assert.equal(install.uses, undefined);
+    assert.doesNotMatch(run, /\$\{\{/);
   });
 
   test(`${name}: App tokens scoped to this repository`, () => {
@@ -633,12 +671,22 @@ test("redator: prepare labels, write runs the agent, rollback returns the issue"
   // write: runs only after the label, pins the issue before the agent.
   assert.equal(write.needs, "prepare");
   assert.equal(write.if, "needs.prepare.outputs.labelled == 'success'");
-  const pin = idx(write, /untrusted_issue_text/);
+  // The pin re-checks the approval on a fresh snapshot (an edit, a rename or
+  // a non-admin approver since prepare fails the job; rollback re-queues).
+  const pin = idx(write, /scripts\/queue\/pin-issue\.ts/);
   const agent = write.steps.findIndex((s) => s.id === "claude");
   assert.ok(pin >= 0 && pin < agent);
-  assert.match(write.steps[pin].run ?? "", /JSON\.stringify/);
-  assert.match(write.steps[pin].run ?? "", /--json title,body/);
+  assert.equal(
+    write.steps[pin].run?.trim(),
+    'npx tsx scripts/queue/pin-issue.ts "$ISSUE" .agent/issue.json',
+  );
   assert.equal(write.steps[pin].env?.GH_TOKEN, READ_TOKEN);
+  assert.equal(write.steps[pin].env?.ISSUE, ISSUE);
+  assert.deepEqual(write.permissions, {
+    contents: "read",
+    issues: "read",
+    "pull-requests": "read",
+  });
   const prompt = String(write.steps[agent].with?.prompt);
   assert.match(prompt, /\.agent\/issue\.json/);
   assert.match(prompt, /\.agent\/pr\.json/);
@@ -687,6 +735,21 @@ test("manutencao: build, lychee, stale data, last month's posts", () => {
   assert.match(text, /\.agent\/lychee\.json/);
 });
 
+test("manutencao: the month comes from the runner clock, not the model", () => {
+  const { before } = agentJob(load("manutencao"));
+  const month = before.find((s) => s.id === "month");
+  assert.ok(month, "month step before the agent");
+  assert.match(String(month.run), /date -u \+%Y-%m/);
+  assert.match(String(month.run), /\^\[0-9\]\{4\}-\[0-9\]\{2\}\$/);
+  const prompt = String(claudeStep(load("manutencao")).with?.prompt);
+  assert.match(prompt, /\$\{\{ steps\.month\.outputs\.month \}\}/);
+  assert.match(
+    prompt,
+    /agent\/manutencao-\$\{\{ steps\.month\.outputs\.month \}\}/,
+  );
+  assert.doesNotMatch(prompt, /<YYYY-MM>/);
+});
+
 test("relatorio: no AI, skips quietly without the CSV", () => {
   const text = read("relatorio");
   assert.doesNotMatch(text, /claude-code-action/);
@@ -704,9 +767,8 @@ test("ci runs actionlint pinned to a version and digest", () => {
   assert.match(text, /rhysd\/actionlint:1\.7\.12@sha256:[0-9a-f]{64}/);
 });
 
-// Agent workflows pin every action; all workflows pin checkout and
-// setup-node, which run in every job.
-test("actions are pinned to commit SHAs; checkout and setup-node everywhere", () => {
+// Every workflow pins every action to a commit SHA, with a version comment.
+test("actions are pinned to commit SHAs in every workflow", () => {
   const all = readdirSync(".github/workflows")
     .filter((f) => f.endsWith(".yml"))
     .map((f) => f.slice(0, -".yml".length));
@@ -715,8 +777,6 @@ test("actions are pinned to commit SHAs; checkout and setup-node everywhere", ()
     for (const line of read(name).split("\n")) {
       const m = line.match(/uses:\s*(\S+)@(\S+)(.*)$/);
       if (!m) continue;
-      const always = /^actions\/(checkout|setup-node)$/.test(m[1]);
-      if (!always && !ALL.includes(name)) continue;
       assert.match(m[2], /^[0-9a-f]{40}$/, `${name}: ${m[1]} pinned`);
       assert.match(m[3], /# v\d/, `${name}: ${m[1]} has a version comment`);
     }

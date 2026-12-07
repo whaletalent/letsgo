@@ -16,16 +16,23 @@ export type QueueIssue = {
 
 const BOT = "letsgo-bot[bot]";
 
+// The approval holds: the last `aprovada` label came from an admin (never the
+// bot), and the title and body were not changed after it.
+export const approvalHolds = (
+  i: Pick<QueueIssue, "approvedBy" | "editedAfterApproval">,
+): boolean =>
+  !i.editedAfterApproval &&
+  i.approvedBy !== null &&
+  i.approvedBy.login !== BOT &&
+  isAdmin(i.approvedBy.permission);
+
 export function nextApproved(issues: QueueIssue[]): number | null {
   const eligible = issues
     .filter(
       (i) =>
         i.labels.includes("aprovada") &&
         !i.labels.includes("em-redacao") &&
-        !i.editedAfterApproval &&
-        i.approvedBy !== null &&
-        i.approvedBy.login !== BOT &&
-        isAdmin(i.approvedBy.permission),
+        approvalHolds(i),
     )
     .sort((a, b) => a.createdAt.localeCompare(b.createdAt));
   return eligible[0]?.number ?? null;
@@ -57,6 +64,99 @@ export function editedAfterApproval(
     const when = Date.parse(e.created_at ?? "");
     return Number.isNaN(when) || when > at;
   });
+}
+
+// One GraphQL snapshot of an issue, taken in the write job just before the
+// agent runs: the text the agent gets and what the approval check needs.
+export type IssueSnapshot = {
+  state: string;
+  title: string;
+  body: string;
+  lastEditedAt: string | null;
+  labels: { nodes: { name: string }[] };
+  timelineItems: { nodes: Record<string, unknown>[] };
+};
+
+export const SNAPSHOT_QUERY =
+  "query($owner:String!,$name:String!,$number:Int!){repository(owner:$owner,name:$name){issue(number:$number){" +
+  "state title body lastEditedAt labels(first:100){nodes{name}} " +
+  "timelineItems(last:100,itemTypes:[LABELED_EVENT,RENAMED_TITLE_EVENT]){nodes{__typename " +
+  "... on LabeledEvent{createdAt actor{__typename login} label{name}} " +
+  "... on RenamedTitleEvent{createdAt}}}}}}";
+
+// GraphQL gives an App's login without the REST `[bot]` suffix.
+function restLogin(actor: unknown): string | undefined {
+  if (!actor || typeof actor !== "object") return undefined;
+  const { __typename, login } = actor as Record<string, unknown>;
+  if (typeof login !== "string" || !login) return undefined;
+  return __typename === "Bot" && !login.endsWith("[bot]")
+    ? `${login}[bot]`
+    : login;
+}
+
+// Re-checks the approval on a snapshot, with the same rules as the queue:
+// still open, still `aprovada` (and `em-redacao`, set by prepare), last
+// approved by an admin who is not the bot, not edited or renamed since.
+// Returns the text to pin, or why it must not be used.
+export function recheckApproval(
+  issue: IssueSnapshot,
+  permissionOf: (login: string) => string,
+): { ok: true; title: string; body: string } | { ok: false; reason: string } {
+  const labels = issue.labels.nodes.map((l) => l.name);
+  if (issue.state !== "OPEN") return { ok: false, reason: "issue not open" };
+  if (!labels.includes("aprovada") || !labels.includes("em-redacao"))
+    return { ok: false, reason: "aprovada or em-redacao label missing" };
+  const events: TimelineEvent[] = issue.timelineItems.nodes.map((n) => ({
+    event:
+      n.__typename === "LabeledEvent"
+        ? "labeled"
+        : n.__typename === "RenamedTitleEvent"
+          ? "renamed"
+          : String(n.__typename),
+    created_at: typeof n.createdAt === "string" ? n.createdAt : undefined,
+    label: n.label as TimelineEvent["label"],
+    actor: { login: restLogin(n.actor) ?? "" },
+  }));
+  const last = events
+    .filter((e) => e.event === "labeled" && e.label?.name === "aprovada")
+    .at(-1);
+  const login = last?.actor?.login;
+  if (!last || !login) return { ok: false, reason: "no approval found" };
+  const approvedAt = last.created_at ?? null;
+  const holds = approvalHolds({
+    approvedBy: {
+      login,
+      permission: login === BOT ? "none" : permissionOf(login),
+    },
+    editedAfterApproval: editedAfterApproval(
+      events,
+      approvedAt,
+      issue.lastEditedAt,
+    ),
+  });
+  if (!holds)
+    return {
+      ok: false,
+      reason: "edited or renamed after the approval, or approver not an admin",
+    };
+  return { ok: true, title: issue.title, body: issue.body };
+}
+
+export function fetchSnapshot(repo: string, number: number): IssueSnapshot {
+  const [owner, name] = repo.split("/");
+  const out = ghJson<{ data: { repository: { issue: IssueSnapshot } } }>([
+    "api",
+    "graphql",
+    "-f",
+    `query=${SNAPSHOT_QUERY}`,
+    "-f",
+    `owner=${owner}`,
+    "-f",
+    `name=${name}`,
+    "-F",
+    `number=${number}`,
+  ]);
+  return out.data.repository.issue;
 }
 
 function lastEditedAt(repo: string, number: number): string | null {
