@@ -82,6 +82,10 @@ Closes #<n>
 
 Every number in the text and in changed `data/` has a row, with the exact excerpt from the source. Close only issue #n.
 
+- The source cell of every row holds the full URL of the page. No aliases or link names.
+- Copy each quote character-for-character from the page itself, not from a summary of it. Use the fetch tool's raw text if it offers one.
+- If you can't copy a passage verbatim, still write the number's row, with the closest exact sentence you can find. Never paraphrase inside quotes.
+
 The publish job refuses, and publishes nothing, when the branch changes anything outside `content/` and `data/` (or in `data/generated/`), when it doesn't start from the checked-out commit, or when the file doesn't match.
 
 ## Cover

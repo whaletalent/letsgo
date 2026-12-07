@@ -714,6 +714,17 @@ test("redator pr.json accepts a valid cover and no cover", () => {
   assert.equal(parseOutput(redatorPrSchema, raw, "pr.json").cover, undefined);
 });
 
+test("redator pr.json defaults draft to false and still checks its type", () => {
+  const parse = (o: object) =>
+    parseOutput(redatorPrSchema, JSON.stringify(o), "pr.json");
+  assert.equal(parse({ slug: "x", body: "b" }).draft, false);
+  assert.equal(parse({ slug: "x", body: "b", draft: true }).draft, true);
+  assert.throws(
+    () => parse({ slug: "x", body: "b", draft: "yes" }),
+    PublishError,
+  );
+});
+
 test("redator cover refuses unsafe prompts and bad alt", () => {
   assert.ok(!parseCover({ ...COVER, prompt: `${COVER.prompt} https://x.io` }));
   assert.ok(!parseCover({ ...COVER, prompt: `${COVER.prompt} HTTP` }));
