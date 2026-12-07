@@ -5,7 +5,14 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { z } from "zod";
 
-const isoDate = z.string().regex(/^\d{4}-\d{2}-\d{2}$/);
+// A real calendar date: parsed as UTC and formatted back, it must match.
+const isoDate = z
+  .string()
+  .regex(/^\d{4}-\d{2}-\d{2}$/)
+  .refine((d) => {
+    const t = Date.parse(`${d}T00:00:00Z`);
+    return !Number.isNaN(t) && new Date(t).toISOString().slice(0, 10) === d;
+  }, "not a real calendar date");
 
 export const promoSchema = z
   .object({
@@ -56,7 +63,9 @@ export function readPromos(
   } catch (error) {
     throw new Error(`${FILE}: ${(error as Error).message}`, { cause: error });
   }
-  if (dayNumber(today) - dayNumber(file.updatedAt) > MAX_AGE_DAYS) return null;
+  // Fail closed: a NaN age (invalid `today`) counts as stale.
+  const age = dayNumber(today) - dayNumber(file.updatedAt);
+  if (!(age <= MAX_AGE_DAYS)) return null;
   const promos = file.items.filter(
     (p) => !p.validUntil || p.validUntil >= today,
   );

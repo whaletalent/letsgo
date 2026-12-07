@@ -106,3 +106,20 @@ test("the schema refuses bad cards", () => {
       .success,
   );
 });
+
+test("the schema refuses impossible dates", () => {
+  for (const bad of ["2026-13-01", "2026-00-10", "2026-02-30"]) {
+    assert.ok(
+      !promoFileSchema.safeParse({ updatedAt: bad, items: [] }).success,
+    );
+    assert.ok(!promoSchema.safeParse(promo({ checkedAt: bad })).success);
+    assert.ok(!promoSchema.safeParse(promo({ validUntil: bad })).success);
+  }
+});
+
+test("an invalid today hides the rail", () => {
+  withDir({ updatedAt: TODAY, items: [promo()] }, (dir) => {
+    assert.equal(readPromos(dir, "nope"), null);
+    assert.equal(readPromos(dir, "2026-13-01"), null);
+  });
+});
