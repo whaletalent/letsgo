@@ -1,5 +1,5 @@
 // Prints the changed files an agent PR may not touch and exits 1 if any.
-// Files come from `git diff --name-only <base>...HEAD` or, with `-`, stdin.
+// Files come from `git diff --raw <base>...HEAD` or, with `-`, stdin.
 // Self-contained on purpose: CI runs this single file from the base revision
 // with plain Node, so it may import node built-ins only.
 import { execFileSync } from "node:child_process";
@@ -21,10 +21,14 @@ export type Change = { path: string; mode: string };
 // `git diff --raw --no-renames -z`: ":old new oldsha newsha status\0path\0".
 // With renames off a move shows as a delete of the old path plus an add of
 // the new one, so neither side can hide.
-export function changedEntries(base: string, cwd?: string): Change[] {
+export function changedEntries(
+  base: string,
+  cwd?: string,
+  head = "HEAD",
+): Change[] {
   const out = execFileSync(
     "git",
-    ["diff", "--raw", "--no-renames", "-z", `${base}...HEAD`],
+    ["diff", "--raw", "--no-renames", "-z", `${base}...${head}`],
     { encoding: "utf8", cwd, maxBuffer: 64 * 1024 * 1024 },
   );
   const parts = out.split("\0");

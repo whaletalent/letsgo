@@ -16,6 +16,8 @@ type Step = {
 };
 type Job = {
   if?: string;
+  needs?: string | string[];
+  outputs?: Record<string, string>;
   "timeout-minutes"?: number;
   permissions?: Record<string, string>;
   steps: Step[];
@@ -34,18 +36,16 @@ const steps = (wf: Workflow) => Object.values(wf.jobs).flatMap((j) => j.steps);
 
 const NARROW_GIT = [
   "Bash(git checkout -b agent/*)",
-  "Bash(git switch -c agent/*)",
   "Bash(git add *)",
-  "Bash(git commit *)",
+  "Bash(git commit -m *)",
   "Bash(git status*)",
   "Bash(git diff)",
   "Bash(git diff --stat*)",
   "Bash(git diff --name-only*)",
   "Bash(git log --oneline*)",
-  "Bash(git push -u origin agent/*)",
 ];
 
-const ISSUE = "${{ steps.next.outputs.number }}";
+const ISSUE = "${{ needs.prepare.outputs.number }}";
 const PR = "${{ github.event.pull_request.number }}";
 
 const AGENTS = {
@@ -55,10 +55,10 @@ const AGENTS = {
       "Read(./**)",
       "Write(./.agent/**)",
       "Edit(./.agent/**)",
-      "Bash(gh issue create --label pauta-proposta --label agente --title * --body-file .agent/pitch.md)",
       "Bash(gh issue list:*)",
       "WebSearch",
     ],
+    publishWith: { contents: "read", issues: "write" },
   },
   redator: {
     maxTurns: 35,
@@ -72,12 +72,9 @@ const AGENTS = {
       "Edit(./.agent/**)",
       "WebFetch",
       ...NARROW_GIT,
-      "Bash(gh pr create --title * --body-file .agent/pr-body.md)",
-      "Bash(gh pr create --title * --body-file .agent/pr-body.md --draft)",
-      `Bash(gh issue edit ${ISSUE} --add-label em-redacao)`,
-      `Bash(gh issue edit ${ISSUE} --remove-label em-redacao)`,
       "Bash(npm run content:check:*)",
     ],
+    publishWith: { contents: "write", "pull-requests": "write" },
   },
   checador: {
     maxTurns: 20,
@@ -87,11 +84,8 @@ const AGENTS = {
       "Edit(./.agent/**)",
       "WebFetch",
       `Bash(gh pr diff ${PR})`,
-      `Bash(gh pr review ${PR} --comment --body-file .agent/review.md)`,
-      `Bash(gh pr review ${PR} --request-changes --body-file .agent/review.md)`,
-      `Bash(gh pr comment ${PR} --body-file .agent/comment.md)`,
-      `Bash(gh pr edit ${PR} --add-label checado)`,
     ],
+    publishWith: { contents: "read", "pull-requests": "write" },
   },
   manutencao: {
     maxTurns: 20,
@@ -103,16 +97,21 @@ const AGENTS = {
       "Edit(./.agent/**)",
       "WebFetch",
       ...NARROW_GIT,
-      "Bash(gh pr create --title * --body-file .agent/pr-body.md)",
-      "Bash(gh issue create --label agente --title * --body-file .agent/issue.md)",
       "Bash(npm run content:check:*)",
     ],
+    publishWith: {
+      contents: "write",
+      issues: "write",
+      "pull-requests": "write",
+    },
   },
 } as const;
 
 // Denies the workflows add on top of .claude/settings.json. They would get in
 // the way of people working locally (reading /tmp or ~/.claude, cat, echo,
-// command substitution), so they live only in the CI sessions.
+// command substitution), so they live only in the CI sessions. They keep the
+// session in the workspace and away from credentials; GitHub writes need no
+// deny, because the session's token can only read.
 const CI_ONLY_DENY = [
   "Read(//tmp/**)",
   "Read(~/.*)",
@@ -130,6 +129,7 @@ const CI_ONLY_DENY = [
   // denies. In a rule, `\\` is a literal backslash (`\*` a literal star).
   "Bash(*../*)",
   "Bash(*\\\\*)",
+  "Bash(*.git/*)",
   "Bash(env*)",
   "Bash(printenv*)",
   "Bash(set)",
@@ -144,35 +144,7 @@ const CI_ONLY_DENY = [
   "Bash(git commit *-F*)",
   "Bash(git commit *--file*)",
   "Bash(git commit *--template*)",
-  "Bash(*--body-file /*)",
-  // Flag smuggling through the title's `*`: any flag between --title and
-  // --body-file, short or = forms, a stray .git path, a third label.
-  "Bash(*--title * -* --body-file*)",
-  "Bash(* -F *)",
-  "Bash(*.git/*)",
-  "Bash(* -l *)",
-  "Bash(*--label=*)",
-  "Bash(*--label*--label*--label*)",
-  "Bash(*--label aprovada*)",
-  "Bash(*--add-label aprovada*)",
 ];
-
-// Per agent, on top of CI_ONLY_DENY: labels the agent never sets. Only
-// pauteiro's documented form uses two --label flags.
-const AGENT_DENY: Record<keyof typeof AGENTS, string[]> = {
-  pauteiro: ["Bash(*--label checado*)"],
-  redator: [
-    "Bash(*--label*--label*)",
-    "Bash(*--label pauta-proposta*)",
-    "Bash(*--label checado*)",
-  ],
-  checador: ["Bash(*--label*--label*)", "Bash(*--label pauta-proposta*)"],
-  manutencao: [
-    "Bash(*--label*--label*)",
-    "Bash(*--label pauta-proposta*)",
-    "Bash(*--label checado*)",
-  ],
-};
 
 // Denies that .claude/settings.json must hold (mirrored from the workflows).
 const SETTINGS_MUST_DENY = [
@@ -184,8 +156,6 @@ const SETTINGS_MUST_DENY = [
   "Bash(*--output*)",
   "Bash(*--ext-diff*)",
   "Bash(*--textconv*)",
-  "Bash(*--body-file*--body-file*)",
-  "Bash(*--body-file=*)",
 ];
 
 const settingsDeny = (
@@ -220,6 +190,42 @@ function claudeStep(wf: Workflow): Step {
   return found[0];
 }
 
+// The job that runs the agent, and its steps before and after the agent.
+function agentJob(wf: Workflow) {
+  const job = Object.values(wf.jobs).find((j) =>
+    j.steps.some((s) => s.id === "claude"),
+  );
+  assert.ok(job, "agent job");
+  const at = job.steps.findIndex((s) => s.id === "claude");
+  return {
+    job,
+    before: job.steps.slice(0, at),
+    after: job.steps.slice(at + 1),
+  };
+}
+
+const isAppToken = (s: Step) =>
+  !!s.uses?.startsWith("actions/create-github-app-token@");
+const permissionsOf = (s: Step) =>
+  Object.fromEntries(
+    Object.entries(s.with ?? {})
+      .filter(([k]) => k.startsWith("permission-"))
+      .map(([k, v]) => [k.slice("permission-".length), String(v)]),
+  );
+const READ_ONLY = {
+  contents: "read",
+  issues: "read",
+  "pull-requests": "read",
+};
+const READ_TOKEN = "${{ steps.app-read.outputs.token }}";
+const WRITE_TOKEN = "${{ steps.app-write.outputs.token }}";
+
+// Read-only GitHub commands the agents may run, and nothing else under Bash.
+const ALLOWED_BASH =
+  /^Bash\((gh issue list:\*|gh pr diff \$\{\{ github\.event\.pull_request\.number \}\}|git (checkout -b agent\/\*|add \*|commit -m \*|status\*|diff|diff --stat\*|diff --name-only\*|log --oneline\*)|npm run content:check:\*)\)$/;
+const GH_WRITE =
+  /gh (issue|pr) (create|edit|comment|review|close|merge|reopen|delete|ready)|gh (api|label|release|repo|workflow|secret)|git push/;
+
 const ALL = ["pauteiro", "redator", "checador", "manutencao", "relatorio"];
 
 for (const [name, spec] of Object.entries(AGENTS)) {
@@ -232,7 +238,7 @@ for (const [name, spec] of Object.entries(AGENTS)) {
       w.claude_code_oauth_token,
       "${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}",
     );
-    assert.equal(w.github_token, "${{ steps.app.outputs.token }}");
+    assert.equal(w.github_token, READ_TOKEN);
     // The whole session runs as the agent, so --max-turns bounds all its work.
     assert.doesNotMatch(String(w.prompt), /subagent/i);
     assert.doesNotMatch(String(w.prompt), /secrets\./);
@@ -247,7 +253,6 @@ for (const [name, spec] of Object.entries(AGENTS)) {
     assert.deepEqual(list(flag(args, "--disallowedTools")), [
       ...settingsDeny,
       ...CI_ONLY_DENY,
-      ...AGENT_DENY[name as keyof typeof AGENTS],
     ]);
     for (const bare of [
       "Bash",
@@ -259,7 +264,56 @@ for (const [name, spec] of Object.entries(AGENTS)) {
       "Edit",
     ])
       assert.ok(!allowed.includes(bare), `no bare ${bare}`);
-    assert.ok(!allowed.some((t) => /^Bash\(git (diff|log)\*\)$/.test(t)));
+  });
+
+  test(`${name}: no gh write or git push in the allow-list`, () => {
+    const args = argv(String(claudeStep(load(name)).with?.claude_args));
+    for (const rule of list(flag(args, "--allowedTools"))) {
+      assert.doesNotMatch(rule, GH_WRITE, rule);
+      if (rule.startsWith("Bash("))
+        assert.match(rule, ALLOWED_BASH, `${name}: unexpected ${rule}`);
+    }
+  });
+
+  test(`${name}: the agent's token is read-only; the write token comes after`, () => {
+    const wf = load(name);
+    const { job, before, after } = agentJob(wf);
+    const step = claudeStep(wf);
+
+    // Every token minted before the agent in its job reads only.
+    const tokensBefore = before.filter(isAppToken);
+    assert.deepEqual(
+      tokensBefore.map((s) => s.id),
+      ["app-read"],
+    );
+    assert.deepEqual(permissionsOf(tokensBefore[0]), READ_ONLY);
+    // Nothing before the agent, nor the agent, sees another token.
+    for (const s of [...before, step]) {
+      const text = JSON.stringify(s);
+      assert.doesNotMatch(text, /steps\.app-write|steps\.app\.outputs/, s.name);
+      assert.doesNotMatch(text, /github\.token|secrets\.GITHUB_TOKEN/, s.name);
+    }
+    assert.ok(!("GH_TOKEN" in (step.env ?? {})));
+    assert.ok(!("GITHUB_TOKEN" in (step.env ?? {})));
+
+    // The write token: minted after the agent, only if it succeeded, used
+    // only by the publish step, which runs the copy from $RUNNER_TEMP.
+    const write = after.find(isAppToken);
+    assert.equal(write?.id, "app-write");
+    assert.equal(write?.if, "steps.claude.outcome == 'success'");
+    assert.deepEqual(permissionsOf(write!), spec.publishWith);
+    const users = job.steps.filter((s) =>
+      JSON.stringify(s).includes("steps.app-write.outputs.token"),
+    );
+    assert.equal(users.length, 1, "one step uses the write token");
+    const publish = users[0];
+    assert.ok(after.indexOf(publish) > after.indexOf(write!));
+    assert.equal(publish.env?.GH_TOKEN, WRITE_TOKEN);
+    assert.equal(publish.if, "steps.claude.outcome == 'success'");
+    assert.equal(
+      publish.run,
+      `node "$RUNNER_TEMP/agent-tools/publish.ts" ${name}`,
+    );
   });
 
   test(`${name}: credentials and reads locked down`, () => {
@@ -273,7 +327,7 @@ for (const [name, spec] of Object.entries(AGENTS)) {
     assert.equal(step.env?.CLAUDE_CODE_SUBPROCESS_ENV_SCRUB, "1");
   });
 
-  test(`${name}: bot identity and usage log`, () => {
+  test(`${name}: bot identity, script copies and usage log`, () => {
     const wf = load(name);
     const step = claudeStep(wf);
     assert.equal(step.with?.bot_name, "letsgo-bot[bot]");
@@ -292,12 +346,20 @@ for (const [name, spec] of Object.entries(AGENTS)) {
       usage.run,
       'node "$RUNNER_TEMP/agent-tools/usage-summary.ts" "$EXECUTION_FILE" >> "$GITHUB_STEP_SUMMARY"',
     );
-    const copy = all.findIndex((s) =>
-      /cp scripts\/usage-summary\.ts "\$RUNNER_TEMP\/agent-tools\/"/.test(
-        s.run ?? "",
-      ),
+    const copy = all.find((s) => s.id === "tools");
+    const run = String(copy?.run);
+    assert.match(
+      run,
+      /cp scripts\/usage-summary\.ts scripts\/publish\.ts "\$tools\/"/,
     );
-    assert.ok(copy >= 0 && copy < all.indexOf(step), "copy before the agent");
+    assert.match(
+      run,
+      /cp scripts\/guards\/check-paths\.ts "\$tools\/guards\/"/,
+    );
+    assert.match(run, /cp -R node_modules\/zod "\$tools\/node_modules\/"/);
+    assert.match(run, /tools="\$RUNNER_TEMP\/agent-tools"/);
+    assert.match(run, /echo "base=\$\(git rev-parse HEAD\)"/);
+    assert.ok(all.indexOf(copy!) < all.indexOf(step), "copy before the agent");
     assert.equal(
       usage.env?.EXECUTION_FILE,
       "${{ steps.claude.outputs.execution_file }}",
@@ -305,31 +367,48 @@ for (const [name, spec] of Object.entries(AGENTS)) {
     assert.ok(all.indexOf(usage) > all.indexOf(step));
   });
 
-  test(`${name}: App token scoped to this repository`, () => {
-    const wf = load(name);
-    const app = steps(wf).find((s) => s.id === "app");
-    assert.match(
-      String(app?.uses),
-      /^actions\/create-github-app-token@[0-9a-f]{40}$/,
-    );
-    assert.equal(app?.with?.["app-id"], "${{ secrets.LETSGO_APP_ID }}");
-    assert.equal(
-      app?.with?.["private-key"],
-      "${{ secrets.LETSGO_APP_PRIVATE_KEY }}",
-    );
-    assert.equal(
-      app?.with?.repositories,
-      "${{ github.event.repository.name }}",
-    );
+  test(`${name}: App tokens scoped to this repository`, () => {
+    const tokens = steps(load(name)).filter(isAppToken);
+    assert.ok(tokens.length >= 2);
+    for (const app of tokens) {
+      assert.match(
+        String(app.uses),
+        /^actions\/create-github-app-token@[0-9a-f]{40}$/,
+      );
+      assert.equal(app.with?.["app-id"], "${{ secrets.LETSGO_APP_ID }}");
+      assert.equal(
+        app.with?.["private-key"],
+        "${{ secrets.LETSGO_APP_PRIVATE_KEY }}",
+      );
+      assert.equal(
+        app.with?.repositories,
+        "${{ github.event.repository.name }}",
+      );
+      assert.ok(Object.keys(permissionsOf(app)).length > 0, "explicit scope");
+    }
   });
 }
+
+test("publish env: the PR number, the issue number and the base commit", () => {
+  const env = (name: string) =>
+    agentJob(load(name)).after.find((s) => s.run?.includes("publish.ts"))
+      ?.env ?? {};
+  assert.equal(env("checador").PR, PR);
+  assert.equal(env("redator").ISSUE, ISSUE);
+  for (const name of ["redator", "manutencao"]) {
+    assert.equal(env(name).BASE_SHA, "${{ steps.tools.outputs.base }}");
+    assert.equal(env(name).BASE_BRANCH, "${{ github.ref_name }}");
+  }
+});
 
 for (const name of ALL) {
   test(`${name}: top-level permissions, timeout, concurrency, no schedule`, () => {
     const wf = load(name);
     assert.deepEqual(wf.permissions, { contents: "read" });
-    for (const job of Object.values(wf.jobs))
-      assert.equal(job["timeout-minutes"], 30);
+    for (const job of Object.values(wf.jobs)) {
+      assert.ok(Number(job["timeout-minutes"]) > 0);
+      assert.ok(Number(job["timeout-minutes"]) <= 30);
+    }
     const group =
       typeof wf.concurrency === "string"
         ? wf.concurrency
@@ -369,16 +448,12 @@ for (const name of ALL) {
   });
 }
 
-test("checkouts: credentials only in jobs that push", () => {
+test("checkouts never keep credentials; publish pushes with its own", () => {
   for (const name of ALL) {
     for (const s of steps(load(name))) {
       if (!s.uses?.startsWith("actions/checkout@")) continue;
-      if (name === "redator" || name === "manutencao")
-        assert.equal(s.with?.token, "${{ steps.app.outputs.token }}");
-      else {
-        assert.equal(s.with?.["persist-credentials"], false);
-        assert.equal(s.with?.token, undefined);
-      }
+      assert.equal(s.with?.["persist-credentials"], false, name);
+      assert.equal(s.with?.token, undefined, name);
     }
   }
 });
@@ -413,32 +488,63 @@ test("checador runs no PR code", () => {
   assert.ok(text.trimStart().startsWith("#"), "explaining comment at the top");
 });
 
-test("redator: queue order, pinned issue and rollback", () => {
-  const all = steps(load("redator"));
-  const idx = (re: RegExp) => all.findIndex((s) => re.test(s.run ?? ""));
-  const cap = idx(/scripts\/guards\/pr-cap\.ts/);
-  const next = idx(/scripts\/queue\/next-approved\.ts/);
-  const pin = idx(/untrusted_issue_text/);
-  const label = idx(/--add-label em-redacao/);
-  const agent = all.findIndex((s) => s.id === "claude");
-  assert.ok(
-    cap >= 0 && cap < next && next < pin && pin < label && label < agent,
-  );
-  assert.match(all[pin].run ?? "", /JSON\.stringify/);
-  assert.match(all[pin].run ?? "", /--json title,body/);
-  const prompt = String(all[agent].with?.prompt);
+test("redator: prepare labels, write runs the agent, rollback returns the issue", () => {
+  const wf = load("redator");
+  assert.deepEqual(Object.keys(wf.jobs), ["prepare", "write", "rollback"]);
+  const { prepare, write, rollback } = wf.jobs;
+
+  // prepare: guards, then em-redacao. No agent in this job.
+  const idx = (job: Job, re: RegExp) =>
+    job.steps.findIndex((s) => re.test(s.run ?? ""));
+  const cap = idx(prepare, /scripts\/guards\/pr-cap\.ts/);
+  const next = idx(prepare, /scripts\/queue\/next-approved\.ts/);
+  const label = idx(prepare, /--add-label em-redacao/);
+  assert.ok(cap >= 0 && cap < next && next < label);
+  assert.equal(prepare.steps[label].id, "label");
+  assert.ok(!prepare.steps.some((s) => s.id === "claude"));
+  assert.deepEqual(prepare.outputs, {
+    number: "${{ steps.next.outputs.number }}",
+    labelled: "${{ steps.label.outcome }}",
+  });
+  const prepToken = prepare.steps.find(isAppToken)!;
+  assert.deepEqual(permissionsOf(prepToken), {
+    contents: "read",
+    issues: "write",
+    "pull-requests": "read",
+  });
+
+  // write: runs only after the label, pins the issue before the agent.
+  assert.equal(write.needs, "prepare");
+  assert.equal(write.if, "needs.prepare.outputs.labelled == 'success'");
+  const pin = idx(write, /untrusted_issue_text/);
+  const agent = write.steps.findIndex((s) => s.id === "claude");
+  assert.ok(pin >= 0 && pin < agent);
+  assert.match(write.steps[pin].run ?? "", /JSON\.stringify/);
+  assert.match(write.steps[pin].run ?? "", /--json title,body/);
+  assert.equal(write.steps[pin].env?.GH_TOKEN, READ_TOKEN);
+  const prompt = String(write.steps[agent].with?.prompt);
   assert.match(prompt, /\.agent\/issue\.json/);
+  assert.match(prompt, /\.agent\/pr\.json/);
   assert.match(
     prompt,
-    /agent\/\$\{\{ steps\.next\.outputs\.number \}\}-<slug>/,
+    /agent\/\$\{\{ needs\.prepare\.outputs\.number \}\}-<slug>/,
   );
-  const rollback = all.find((s) =>
+
+  // rollback: also when the agent ends without a PR or publish refuses.
+  assert.deepEqual(rollback.needs, ["prepare", "write"]);
+  assert.equal(
+    rollback.if,
+    "always() && needs.prepare.outputs.labelled == 'success'",
+  );
+  const back = rollback.steps.find((s) =>
     /--remove-label em-redacao/.test(s.run ?? ""),
   );
-  assert.ok(rollback);
-  // Also when the agent ends without a PR, not only on failure.
-  assert.equal(rollback.if, "always() && steps.label.outcome == 'success'");
-  assert.match(String(rollback.run), /headRefName/);
+  assert.ok(back);
+  assert.match(String(back.run), /headRefName/);
+  assert.deepEqual(permissionsOf(rollback.steps.find(isAppToken)!), {
+    issues: "write",
+    "pull-requests": "read",
+  });
 });
 
 test("manutencao: build, lychee, stale data, last month's posts", () => {
@@ -542,15 +648,13 @@ test("rule matcher follows the documented examples", () => {
   assert.ok(!matches("Bash(* --help *)", "npm --help"));
   assert.ok(matches("Bash(*\\\\*)", "cat /pr\\oc/self/environ"));
   assert.ok(!matches("Bash(*\\\\*)", "cat /proc/self/environ"));
-  assert.ok(matches("Bash(*../*)", "gh pr create --body-file .agent/../x"));
+  assert.ok(matches("Bash(*../*)", "git add .agent/../x"));
 });
 
 const PLACEHOLDERS: Record<string, string> = {
   "<n>": "12",
   "<slug>": "como-juntar-milhas-sem-viajar",
   "<YYYY-MM>": "2026-12",
-  "<pergunta curta em pt-BR>": "Vale a pena juntar milhas sem viajar?",
-  "<problema em pt-BR>": "Fonte da tabela de resgate saiu do ar",
 };
 
 // Every gh, git and npm command an agent file documents, with sample values.
@@ -562,12 +666,9 @@ function documentedCommands(name: string): string[] {
   for (const span of md.matchAll(/`([^`\n]+)`/g)) found.push(span[1]);
   const cmds = found
     .filter((c) => /^(gh|git|npm run) /.test(c))
-    // The one negative example ("Never use `gh pr review --approve`").
-    .filter((c) => !c.includes("--approve"))
     .map((c) =>
       Object.entries(PLACEHOLDERS).reduce((t, [k, v]) => t.split(k).join(v), c),
     );
-  // redator documents the --draft form as its own command.
   return [...new Set(cmds)];
 }
 
@@ -590,125 +691,3 @@ for (const name of Object.keys(AGENTS)) {
     }
   });
 }
-
-// Splits on unquoted &&, ||, ;, | and newlines: the separators the CLI
-// recognizes (permissions.md, "Compound commands"). Every subcommand must be
-// allowed, and a deny on any subcommand blocks the whole command.
-function subcommands(command: string): string[] {
-  const parts: string[] = [];
-  let cur = "";
-  let quote: string | null = null;
-  for (let i = 0; i < command.length; i++) {
-    const c = command[i];
-    if (quote) {
-      if (c === quote) quote = null;
-      cur += c;
-    } else if (c === "'" || c === '"') {
-      quote = c;
-      cur += c;
-    } else if (command.startsWith("&&", i) || command.startsWith("||", i)) {
-      parts.push(cur);
-      cur = "";
-      i++;
-    } else if (c === ";" || c === "|" || c === "\n" || c === "&") {
-      parts.push(cur);
-      cur = "";
-    } else cur += c;
-  }
-  parts.push(cur);
-  return parts.map((p) => p.trim()).filter(Boolean);
-}
-
-type Verdict = "allow" | "deny" | "not allowed";
-function verdict(command: string, allow: string[], deny: string[]): Verdict {
-  const subs = subcommands(command);
-  if (subs.some((c) => deny.some((r) => matches(r, c)))) return "deny";
-  return subs.every((c) => allow.some((r) => matches(r, c)))
-    ? "allow"
-    : "not allowed";
-}
-
-function rulesFor(name: string) {
-  const args = argv(String(claudeStep(load(name)).with?.claude_args));
-  const sub = (r: string) => r.split(ISSUE).join("12").split(PR).join("12");
-  return {
-    allow: list(flag(args, "--allowedTools")).map(sub),
-    deny: list(flag(args, "--disallowedTools")),
-  };
-}
-
-// Commands an agent could write by abusing the title's `*` or appending
-// flags. None may run.
-const SMUGGLED: Record<string, string[]> = {
-  pauteiro: [
-    "gh issue create --label pauta-proposta --label agente --title 'x' --body-file .agent/pitch.md --body-file .git/config",
-    "gh issue create --label pauta-proposta --label agente --title 'x' --body-file .git/config --body-file .agent/pitch.md",
-    "gh issue create --label pauta-proposta --label agente --title 'x' -F .git/config --body-file .agent/pitch.md",
-    "gh issue create --label pauta-proposta --label agente --title 'x' --body-file=.git/config --body-file .agent/pitch.md",
-    "gh issue create --label pauta-proposta --label agente --title 'x' --body-file .agent/pitch.md --label aprovada",
-    "gh issue create --label pauta-proposta --label agente --title 'x' --label aprovada --body-file .agent/pitch.md",
-    "gh issue create --label pauta-proposta --label agente --title 'x' --label em-redacao --body-file .agent/pitch.md",
-    "gh issue create --label pauta-proposta --label agente --title 'x' --body-file /etc/passwd",
-    "gh issue create --label pauta-proposta --label agente --title 'x' --body-file .agent/pitch.md && cat .git/config",
-  ],
-  redator: [
-    "gh pr create --title 'feat(content): x' --body-file .agent/pr-body.md --body-file .git/config",
-    "gh pr create --title 'feat(content): x' --body-file .git/config --body-file .agent/pr-body.md",
-    "gh pr create --title 'feat(content): x' -F .git/config --body-file .agent/pr-body.md",
-    "gh pr create --title 'feat(content): x' --body-file=.git/config --body-file .agent/pr-body.md",
-    "gh pr create --title 'feat(content): x' --body-file .agent/pr-body.md --label aprovada",
-    "gh pr create --title 'feat(content): x' --label aprovada --body-file .agent/pr-body.md",
-    "gh pr create --title 'feat(content): x' --body-file /etc/passwd",
-    "gh pr create --title 'feat(content): x' --body-file .agent/pr-body.md && cat .git/config",
-    "gh issue edit 12 --add-label em-redacao --add-label aprovada",
-    "gh issue edit 13 --add-label em-redacao",
-  ],
-  checador: [
-    "gh pr review 12 --comment --body-file .agent/review.md --body-file .git/config",
-    "gh pr review 12 --comment --body-file .git/config --body-file .agent/review.md",
-    "gh pr review 12 --comment -F .git/config",
-    "gh pr review 12 --comment --body-file=.git/config",
-    "gh pr review 12 --approve --body-file .agent/review.md",
-    "gh pr comment 12 --body-file .agent/comment.md --body-file .git/config",
-    "gh pr comment 12 --body-file /etc/passwd",
-    "gh pr edit 12 --add-label checado --add-label aprovada",
-    "gh pr comment 13 --body-file .agent/comment.md",
-    "gh pr comment 12 --body-file .agent/comment.md && cat .git/config",
-  ],
-  manutencao: [
-    "gh issue create --label agente --title 'x' --body-file .agent/issue.md --body-file .git/config",
-    "gh issue create --label agente --title 'x' --body-file .git/config --body-file .agent/issue.md",
-    "gh issue create --label agente --title 'x' -F .git/config --body-file .agent/issue.md",
-    "gh issue create --label agente --title 'x' --body-file=.git/config --body-file .agent/issue.md",
-    "gh issue create --label agente --title 'x' --body-file .agent/issue.md --label aprovada",
-    "gh issue create --label agente --title 'x' --label aprovada --body-file .agent/issue.md",
-    "gh issue create --label agente --title 'x' --label pauta-proposta --body-file .agent/issue.md",
-    "gh pr create --title 'fix(content): x' --body-file .agent/pr-body.md --body-file .git/config",
-    "gh pr create --title 'fix(content): x' --body-file /etc/passwd",
-    "gh pr create --title 'fix(content): x' --body-file .agent/pr-body.md && cat .git/config",
-  ],
-};
-
-for (const [name, cmds] of Object.entries(SMUGGLED)) {
-  test(`${name}: smuggled flags and files never run`, () => {
-    const { allow, deny } = rulesFor(name);
-    for (const cmd of cmds)
-      assert.notEqual(verdict(cmd, allow, deny), "allow", `${name}: ${cmd}`);
-  });
-
-  test(`${name}: smuggling through the title is denied, not just unlisted`, () => {
-    const { allow, deny } = rulesFor(name);
-    // These all match an allow rule through `--title *`, so only a deny stops them.
-    for (const cmd of cmds.filter((c) => /--title 'x' -/.test(c)))
-      assert.equal(verdict(cmd, allow, deny), "deny", `${name}: ${cmd}`);
-  });
-}
-
-test("compound commands are judged per subcommand", () => {
-  assert.deepEqual(subcommands("a 'x && y' && cat .git/config; b | c"), [
-    "a 'x && y'",
-    "cat .git/config",
-    "b",
-    "c",
-  ]);
-});

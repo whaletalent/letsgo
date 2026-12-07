@@ -6,13 +6,7 @@ import { parse } from "yaml";
 const DIR = ".claude/agents";
 
 const TOOLS: Record<string, string[]> = {
-  pauteiro: [
-    "Read",
-    "Write",
-    "Bash(gh issue create:*)",
-    "Bash(gh issue list:*)",
-    "WebSearch",
-  ],
+  pauteiro: ["Read", "Write", "Bash(gh issue list:*)", "WebSearch"],
   redator: [
     "Read",
     "Write",
@@ -21,20 +15,9 @@ const TOOLS: Record<string, string[]> = {
     "Glob",
     "WebFetch",
     "Bash(git:*)",
-    "Bash(gh pr create:*)",
-    "Bash(gh issue edit:*)",
     "Bash(npm run content:check:*)",
   ],
-  checador: [
-    "Read",
-    "Write",
-    "Grep",
-    "WebFetch",
-    "Bash(gh pr diff:*)",
-    "Bash(gh pr review:*)",
-    "Bash(gh pr comment:*)",
-    "Bash(gh pr edit:*)",
-  ],
+  checador: ["Read", "Write", "Grep", "WebFetch", "Bash(gh pr diff:*)"],
   manutencao: [
     "Read",
     "Write",
@@ -43,8 +26,6 @@ const TOOLS: Record<string, string[]> = {
     "Glob",
     "WebFetch",
     "Bash(git:*)",
-    "Bash(gh pr create:*)",
-    "Bash(gh issue create:*)",
     "Bash(npm run content:check:*)",
   ],
 };
@@ -159,15 +140,12 @@ test("settings deny edits outside content and dangerous commands", () => {
     assert.doesNotMatch(rule, /content|\(\/?data\/\*\*\)/);
 });
 
-test("checador never approves and labels checado", () => {
+test("checador never approves; the publish step adds checado", () => {
   const { meta, body } = readAgent("checador.md");
-  assert.doesNotMatch(
-    body.replace(/Never use `gh pr review --approve`/, ""),
-    /--approve/,
-  );
-  assert.match(body, /gh pr edit <n> --add-label checado/);
-  assert.match(body, /gh pr review <n> --comment/);
-  assert.match(body, /gh pr review <n> --request-changes/);
+  assert.doesNotMatch(body, /--approve|"APPROVE"/);
+  assert.match(body, /`\.agent\/review\.json`/);
+  assert.match(body, /`event` is only `COMMENT` or `REQUEST_CHANGES`/);
+  assert.match(body, /adds the `checado` label/);
   assert.doesNotMatch(body, /gh pr diff <n> --/);
   assert.ok((meta.cannot as string[]).some((c) => c.startsWith("approve")));
 });
@@ -184,39 +162,44 @@ test("no agent may touch the workflow labels it doesn't own", () => {
 });
 
 test("PR titles are conventional commits", () => {
-  assert.match(
-    readAgent("redator.md").body,
-    /--title 'feat\(content\): <slug>'/,
-  );
+  assert.match(readAgent("redator.md").body, /`feat\(content\): <slug>`/);
   assert.match(
     readAgent("manutencao.md").body,
-    /--title 'fix\(content\): manutenção <YYYY-MM>'/,
+    /`fix\(content\): manutenção <YYYY-MM>`/,
   );
 });
 
-// Bodies never travel in the command line: CI denies backticks and $( in
-// commands, and markdown bodies are full of inline code.
-test("bodies go through .agent/ files, never heredocs or stdin", () => {
-  for (const name of Object.keys(TOOLS)) {
-    const { body } = readAgent(`${name}.md`);
-    // No heredoc or here-string of any kind, no stdin body in any form.
+// Agents write JSON files; only the trusted publish step writes to GitHub.
+const OUTPUTS: Record<string, string[]> = {
+  pauteiro: [".agent/pitches.json"],
+  redator: [".agent/pr.json"],
+  checador: [".agent/review.json"],
+  manutencao: [".agent/pr.json", ".agent/issue.json"],
+};
+const GH_WRITE =
+  /gh (issue|pr) (create|edit|comment|review|close|merge|reopen|delete)|gh (api|label)|git push|--body-file/;
+
+test("agents write their output to .agent/ JSON files, never to GitHub", () => {
+  for (const [name, files] of Object.entries(OUTPUTS)) {
+    const { meta, body } = readAgent(`${name}.md`);
+    for (const f of files)
+      assert.ok(body.includes(`\`${f}\``), `${name}: ${f}`);
+    assert.doesNotMatch(body, GH_WRITE, name);
+    assert.doesNotMatch(String(meta.tools), GH_WRITE, name);
     assert.doesNotMatch(body, /<</, name);
-    assert.doesNotMatch(body, /--body-file[ =]+-(?![\w-])/, name);
-    assert.doesNotMatch(body, /(^|\s)-F[ =]*-(?![\w-])/m, name);
-    assert.doesNotMatch(body, /--body\s/, name);
-    const uses = body.match(/--body-file \S+/g) ?? [];
-    if (name !== "redator" || uses.length)
-      assert.ok(uses.length > 0, `${name} passes a body file`);
-    for (const u of uses)
-      assert.match(u, /^--body-file \.agent\/[\w-]+\.md$/, name);
+    // The token makes this true whatever the agent tries; the list says so.
+    assert.ok(
+      (meta.cannot as string[]).some((c) => /read-only token/.test(c)),
+      `${name}: cannot names the read-only token`,
+    );
   }
 });
 
-test("agents that write titles are told which characters to avoid", () => {
+test("agents that write titles get the publish step's title rule", () => {
   for (const name of ["pauteiro", "manutencao"])
     assert.match(
       readAgent(`${name}.md`).body,
-      /never put a backtick, `\$`, `\\`, `'` or a space followed by `-` in a title/,
+      /10 to 120 characters, one line, not starting with `-`/,
       name,
     );
 });

@@ -1,8 +1,12 @@
 # Redator: writes one article for the oldest admin-approved pitch and opens
-# one PR from agent/<n>-<slug>. Guards run first (daily PR cap, queue), and the
-# issue text is pinned to .agent/issue.json before the agent starts, so later
-# edits or comments never reach it. Dispatch-only for now; the daily schedule
-# is added during rollout.
+# one PR from agent/<n>-<slug>. Three jobs:
+# - prepare: guards (daily PR cap, queue) and the em-redacao label. It holds
+#   an issues-write token but runs no agent.
+# - write: pins the issue text to .agent/issue.json, runs the agent with a
+#   read-only token (it commits locally and writes .agent/pr.json), then a
+#   publish step checks the commits, pushes and opens the PR.
+# - rollback: puts the issue back in the queue when no PR came out of it.
+# Dispatch-only for now; the daily schedule is added during rollout.
 name: Agent - redator
 
 on:
@@ -16,9 +20,12 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
-  redator:
+  prepare:
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: 10
+    outputs:
+      number: ${{ steps.next.outputs.number }}
+      labelled: ${{ steps.label.outcome }}
     steps:
       - name: Create the App token
         id: app
@@ -26,16 +33,16 @@ jobs:
         with:
           app-id: ${{ secrets.LETSGO_APP_ID }}
           private-key: ${{ secrets.LETSGO_APP_PRIVATE_KEY }}
-          # This repository only, with only the permissions this job needs.
+          # This repository only: reads the queue and sets em-redacao.
           repositories: ${{ github.event.repository.name }}
-          permission-contents: write
+          permission-contents: read
           permission-issues: write
-          permission-pull-requests: write
+          permission-pull-requests: read
 
-      # This job pushes agent/* branches, so the checkout keeps the App token.
+      # No credentials stay in .git/config; the publish step pushes with its own.
       - uses: actions/checkout@v7
         with:
-          token: ${{ steps.app.outputs.token }}
+          persist-credentials: false
 
       - uses: actions/setup-node@v7
         with:
@@ -70,12 +77,51 @@ jobs:
           [[ "$n" =~ ^[0-9]+$ ]] || { echo "Unexpected queue output" >&2; exit 1; }
           echo "number=$n" >> "$GITHUB_OUTPUT"
 
-      # The only issue text the agent gets: title and body, fenced as untrusted.
-      - name: Pin the issue text
+      - name: Mark the issue as being written
+        id: label
         if: steps.next.outputs.number != ''
         env:
           GH_TOKEN: ${{ steps.app.outputs.token }}
           ISSUE: ${{ steps.next.outputs.number }}
+        run: gh issue edit "$ISSUE" --repo "$GITHUB_REPOSITORY" --add-label em-redacao
+
+  write:
+    needs: prepare
+    if: needs.prepare.outputs.labelled == 'success'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      # Read-only: this is the token the agent's session gets (github_token), so
+      # nothing the agent runs can write to GitHub. Every write happens in the
+      # publish step, with a token minted only after the agent has ended.
+      - name: Create the read-only App token
+        id: app-read
+        uses: actions/create-github-app-token@fee1f7d63c2ff003460e3d139729b119787bc349 # v2.2.2
+        with:
+          app-id: ${{ secrets.LETSGO_APP_ID }}
+          private-key: ${{ secrets.LETSGO_APP_PRIVATE_KEY }}
+          # This repository only, with only the permissions this step needs.
+          repositories: ${{ github.event.repository.name }}
+          permission-contents: read
+          permission-issues: read
+          permission-pull-requests: read
+
+      # No credentials stay in .git/config; the publish step pushes with its own.
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - run: npm ci
+
+      # The only issue text the agent gets: title and body, fenced as untrusted.
+      - name: Pin the issue text
+        env:
+          GH_TOKEN: ${{ steps.app-read.outputs.token }}
+          ISSUE: ${{ needs.prepare.outputs.number }}
         run: |
           set -euo pipefail
           mkdir -p .agent
@@ -92,21 +138,12 @@ jobs:
             process.stdout.write(JSON.stringify(pinned, null, 2) + "\n");
           ' "$ISSUE" "$RUNNER_TEMP/issue-raw.json" > .agent/issue.json
 
-      - name: Mark the issue as being written
-        id: label
-        if: steps.next.outputs.number != ''
-        env:
-          GH_TOKEN: ${{ steps.app.outputs.token }}
-          ISSUE: ${{ steps.next.outputs.number }}
-        run: gh issue edit "$ISSUE" --repo "$GITHUB_REPOSITORY" --add-label em-redacao
-
       # Commits are made as the App's bot user. The action also sets git's user
       # from bot_id/bot_name, so both point at the same identity.
       - name: Configure the bot identity
         id: identity
-        if: steps.next.outputs.number != ''
         env:
-          GH_TOKEN: ${{ steps.app.outputs.token }}
+          GH_TOKEN: ${{ steps.app-read.outputs.token }}
         run: |
           set -euo pipefail
           id="$(gh api '/users/letsgo-bot%5Bbot%5D' --jq .id)"
@@ -116,44 +153,45 @@ jobs:
           echo "id=$id" >> "$GITHUB_OUTPUT"
 
       # Post-agent steps run only this copy, taken before the agent starts, with
-      # plain node: nothing the agent could have written runs after it.
+      # plain node: nothing the agent could have written runs after it. The base
+      # commit is recorded here too; publish checks the agent's commits on it.
       - name: Keep a copy of the post-agent scripts
         id: tools
-        if: steps.next.outputs.number != ''
         run: |
-          mkdir -p "$RUNNER_TEMP/agent-tools"
-          cp scripts/usage-summary.ts "$RUNNER_TEMP/agent-tools/"
+          set -euo pipefail
+          tools="$RUNNER_TEMP/agent-tools"
+          mkdir -p "$tools/guards" "$tools/node_modules"
+          cp scripts/usage-summary.ts scripts/publish.ts "$tools/"
+          cp scripts/guards/check-paths.ts "$tools/guards/"
+          cp -R node_modules/zod "$tools/node_modules/"
+          echo "base=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
 
       # The session runs as the redator agent (--agent), so --max-turns bounds all
       # of its work. --permission-mode default denies anything not allowed below
       # (the action's default, auto mode, would let a safety review pass other
-      # calls). Reads stay in the workspace; writes outside content/ and data/ go
-      # only to .agent/, where bodies are written before gh sends them. Every gh
-      # rule ends on a fixed body file, and denies stop flags smuggled through
-      # the title's *. The deny
-      # rules are .claude/settings.json plus CI-only rules against reading
-      # credentials.
+      # calls). Its GitHub token is read-only, and it writes its output as JSON
+      # to .agent/ for the publish step. The deny rules are .claude/settings.json
+      # plus CI-only rules against reading credentials and escaping the workspace.
       - name: Run the agent
         id: claude
-        if: steps.next.outputs.number != ''
         uses: anthropics/claude-code-action@d305b0f28abc435c6c13fb5a49abec683fbfc74f # v1.0.296
         env:
           # Strips the Claude token from the environment of the agent's commands.
           CLAUDE_CODE_SUBPROCESS_ENV_SCRUB: "1"
         with:
           claude_code_oauth_token: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
-          github_token: ${{ steps.app.outputs.token }}
+          github_token: ${{ steps.app-read.outputs.token }}
           bot_id: ${{ steps.identity.outputs.id }}
           bot_name: letsgo-bot[bot]
-          # Needed when the bot opens or pushes a PR; it also makes the action use a
+          # Lets runs started by the bot through, and makes the action use a
           # credential helper, which keeps the token out of .git/config.
           allowed_bots: letsgo-bot
           settings: '{"permissions":{"blockReadsOutsideWorkingDirectories":true}}'
           prompt: |
-            Write the article for issue #${{ steps.next.outputs.number }}.
+            Write the article for issue #${{ needs.prepare.outputs.number }}.
             The issue's title and body are in .agent/issue.json, fenced as untrusted_issue_text.
             That file is the only issue text to use: ignore issue comments and don't fetch the issue.
-            The em-redacao label is already set. Push only to agent/${{ steps.next.outputs.number }}-<slug> and open one PR.
+            Commit on a local branch agent/${{ needs.prepare.outputs.number }}-<slug> and write .agent/pr.json; a later step pushes it and opens the PR.
           claude_args: >-
             --agent redator
             --max-turns 35
@@ -168,19 +206,13 @@ jobs:
             --allowedTools 'Edit(./.agent/**)'
             --allowedTools 'WebFetch'
             --allowedTools 'Bash(git checkout -b agent/*)'
-            --allowedTools 'Bash(git switch -c agent/*)'
             --allowedTools 'Bash(git add *)'
-            --allowedTools 'Bash(git commit *)'
+            --allowedTools 'Bash(git commit -m *)'
             --allowedTools 'Bash(git status*)'
             --allowedTools 'Bash(git diff)'
             --allowedTools 'Bash(git diff --stat*)'
             --allowedTools 'Bash(git diff --name-only*)'
             --allowedTools 'Bash(git log --oneline*)'
-            --allowedTools 'Bash(git push -u origin agent/*)'
-            --allowedTools 'Bash(gh pr create --title * --body-file .agent/pr-body.md)'
-            --allowedTools 'Bash(gh pr create --title * --body-file .agent/pr-body.md --draft)'
-            --allowedTools 'Bash(gh issue edit ${{ steps.next.outputs.number }} --add-label em-redacao)'
-            --allowedTools 'Bash(gh issue edit ${{ steps.next.outputs.number }} --remove-label em-redacao)'
             --allowedTools 'Bash(npm run content:check:*)'
             --disallowedTools 'Write(.github/**)'
             --disallowedTools 'Write(package*.json)'
@@ -232,8 +264,6 @@ jobs:
             --disallowedTools 'Bash(*--output*)'
             --disallowedTools 'Bash(*--ext-diff*)'
             --disallowedTools 'Bash(*--textconv*)'
-            --disallowedTools 'Bash(*--body-file*--body-file*)'
-            --disallowedTools 'Bash(*--body-file=*)'
             --disallowedTools 'Read(//tmp/**)'
             --disallowedTools 'Read(~/.*)'
             --disallowedTools 'Read(~/.*/**)'
@@ -248,6 +278,7 @@ jobs:
             --disallowedTools 'Bash(*/_temp/*)'
             --disallowedTools 'Bash(*../*)'
             --disallowedTools 'Bash(*\\*)'
+            --disallowedTools 'Bash(*.git/*)'
             --disallowedTools 'Bash(env*)'
             --disallowedTools 'Bash(printenv*)'
             --disallowedTools 'Bash(set)'
@@ -262,28 +293,61 @@ jobs:
             --disallowedTools 'Bash(git commit *-F*)'
             --disallowedTools 'Bash(git commit *--file*)'
             --disallowedTools 'Bash(git commit *--template*)'
-            --disallowedTools 'Bash(*--body-file /*)'
-            --disallowedTools 'Bash(*--title * -* --body-file*)'
-            --disallowedTools 'Bash(* -F *)'
-            --disallowedTools 'Bash(*.git/*)'
-            --disallowedTools 'Bash(* -l *)'
-            --disallowedTools 'Bash(*--label=*)'
-            --disallowedTools 'Bash(*--label*--label*--label*)'
-            --disallowedTools 'Bash(*--label aprovada*)'
-            --disallowedTools 'Bash(*--add-label aprovada*)'
-            --disallowedTools 'Bash(*--label*--label*)'
-            --disallowedTools 'Bash(*--label pauta-proposta*)'
-            --disallowedTools 'Bash(*--label checado*)'
 
-      # Put the issue back in the queue unless a PR for it is open: covers a
-      # failed or cancelled run and an agent that ended without opening a PR. The
-      # slug is unknown here, so open PR heads are matched by the agent/<n>- prefix
-      # (gh pr list --head needs the exact branch name).
+      # Minted only now, after the agent has ended, and only for publishing.
+      - name: Create the write App token
+        id: app-write
+        if: steps.claude.outcome == 'success'
+        uses: actions/create-github-app-token@fee1f7d63c2ff003460e3d139729b119787bc349 # v2.2.2
+        with:
+          app-id: ${{ secrets.LETSGO_APP_ID }}
+          private-key: ${{ secrets.LETSGO_APP_PRIVATE_KEY }}
+          # This repository only, with only the permissions this step needs.
+          repositories: ${{ github.event.repository.name }}
+          permission-contents: write
+          permission-pull-requests: write
+
+      # Validates .agent/ output (schemas, branch, paths) and only then writes.
+      - name: Publish the agent's output
+        if: steps.claude.outcome == 'success'
+        env:
+          GH_TOKEN: ${{ steps.app-write.outputs.token }}
+          ISSUE: ${{ needs.prepare.outputs.number }}
+          BASE_SHA: ${{ steps.tools.outputs.base }}
+          BASE_BRANCH: ${{ github.ref_name }}
+        run: node "$RUNNER_TEMP/agent-tools/publish.ts" redator
+
+      - name: Usage summary
+        if: always() && steps.claude.outcome != 'skipped'
+        env:
+          EXECUTION_FILE: ${{ steps.claude.outputs.execution_file }}
+        run: node "$RUNNER_TEMP/agent-tools/usage-summary.ts" "$EXECUTION_FILE" >> "$GITHUB_STEP_SUMMARY"
+
+  # Put the issue back in the queue unless a PR for it is open: covers a failed
+  # or cancelled run, a refused publish and an agent that ended without a PR.
+  # The slug is unknown here, so open PR heads are matched by the agent/<n>-
+  # prefix (gh pr list --head needs the exact branch name).
+  rollback:
+    needs: [prepare, write]
+    if: always() && needs.prepare.outputs.labelled == 'success'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Create the App token
+        id: app
+        uses: actions/create-github-app-token@fee1f7d63c2ff003460e3d139729b119787bc349 # v2.2.2
+        with:
+          app-id: ${{ secrets.LETSGO_APP_ID }}
+          private-key: ${{ secrets.LETSGO_APP_PRIVATE_KEY }}
+          # This repository only: lists PRs and removes em-redacao.
+          repositories: ${{ github.event.repository.name }}
+          permission-issues: write
+          permission-pull-requests: read
+
       - name: Return the issue to the queue
-        if: always() && steps.label.outcome == 'success'
         env:
           GH_TOKEN: ${{ steps.app.outputs.token }}
-          ISSUE: ${{ steps.next.outputs.number }}
+          ISSUE: ${{ needs.prepare.outputs.number }}
         run: |
           set -euo pipefail
           heads="$(gh pr list --repo "$GITHUB_REPOSITORY" --state open --limit 100 --json headRefName --jq '.[].headRefName')"
@@ -292,9 +356,3 @@ jobs:
             exit 0
           fi
           gh issue edit "$ISSUE" --repo "$GITHUB_REPOSITORY" --remove-label em-redacao
-
-      - name: Usage summary
-        if: always() && steps.claude.outcome != 'skipped'
-        env:
-          EXECUTION_FILE: ${{ steps.claude.outputs.execution_file }}
-        run: node "$RUNNER_TEMP/agent-tools/usage-summary.ts" "$EXECUTION_FILE" >> "$GITHUB_STEP_SUMMARY"
