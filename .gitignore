@@ -41,3 +41,6 @@ test-results/
 # CI writes data/generated/ on the dados branch; nothing there is committed
 data/generated/
 .agent/
+
+# image generator usage log (scripts/images/generate.py)
+image-usage.csv
