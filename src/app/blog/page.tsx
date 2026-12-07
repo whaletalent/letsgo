@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { postCover } from "@/lib/post-covers";
 import { BlogFilters } from "@/components/blog/BlogFilters";
 import type { PostSummary } from "@/lib/filter-posts";
 import { getPillars, getPosts } from "@/lib/content";
@@ -21,6 +22,7 @@ export default function BlogPage() {
     date: p.date,
     readingMinutes: p.readingMinutes,
     url: p.url,
+    cover: postCover(p.slug, p.coverAlt)?.src,
   }));
   const featured = summaries.find(
     (s) => posts.find((p) => p.slug === s.slug)?.type === "guia",

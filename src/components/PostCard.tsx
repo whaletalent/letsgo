@@ -2,7 +2,6 @@ import Link from "next/link";
 import type { PostSummary } from "@/lib/filter-posts";
 import { formatName } from "@/lib/taxonomy";
 import { Picture } from "./Picture";
-import { postCover } from "@/lib/illustrations";
 import { SaveButton } from "./SaveButton";
 
 export function PostCard({
@@ -20,7 +19,7 @@ export function PostCard({
       <article className="card relative flex flex-wrap overflow-hidden rounded-[32px] bg-ink text-paper">
         <div className="relative flex min-h-[320px] flex-[1_1_560px] flex-col">
           <Picture
-            src={postCover(post.slug)?.src}
+            src={post.cover}
             alt=""
             label={`Foto · ${post.title}`}
             decorative
@@ -63,7 +62,7 @@ export function PostCard({
     <article className="card relative flex flex-col gap-3.5 text-ink">
       <div className="relative">
         <Picture
-          src={postCover(post.slug)?.src}
+          src={post.cover}
           alt=""
           label={`Foto · ${post.title}`}
           decorative

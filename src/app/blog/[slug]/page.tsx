@@ -4,7 +4,7 @@ import { notFound } from "next/navigation";
 import { MDXContent } from "@/components/mdx/MDXContent";
 import { Summary, tocItems } from "@/components/mdx/components";
 import { Picture } from "@/components/Picture";
-import { postCover } from "@/lib/illustrations";
+import { postCover } from "@/lib/post-covers";
 import { PostCard } from "@/components/PostCard";
 import { ProcessCard } from "@/components/post/ProcessCard";
 import { ReadingProgress } from "@/components/post/ReadingProgress";
@@ -58,6 +58,7 @@ export default async function PostPage({ params }: Props) {
     .slice(0, 3);
   const author = "author" in post ? post.author : "Agentes do letsGo";
   const shown = post.updated ?? post.date;
+  const cover = postCover(post.slug, post.coverAlt);
 
   return (
     <main>
@@ -112,8 +113,8 @@ export default async function PostPage({ params }: Props) {
 
       <div className="mx-auto max-w-[1320px] px-[clamp(16px,3vw,40px)]">
         <Picture
-          src={postCover(post.slug)?.src}
-          alt={postCover(post.slug)?.alt ?? post.title}
+          src={cover?.src}
+          alt={cover?.alt || post.title}
           label={`Foto · ${post.title}`}
           eager
           ratio="21/9"
@@ -160,7 +161,7 @@ export default async function PostPage({ params }: Props) {
             {related.map((p) => (
               <PostCard
                 key={p.slug}
-                post={p}
+                post={{ ...p, cover: postCover(p.slug, p.coverAlt)?.src }}
                 pillarName={nameOfPillar(p.pillar)}
               />
             ))}
