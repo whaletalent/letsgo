@@ -45,6 +45,14 @@ test.describe("promo rail", () => {
     }
   });
 
+  test("the whole section hides when the file is more than 7 days old on the visitor's day", async ({
+    page,
+  }) => {
+    await page.clock.setFixedTime(new Date("2026-12-15T12:00:00"));
+    await page.goto("/");
+    await expect(page.locator("#promocoes")).toBeHidden();
+  });
+
   test("a card past its end date is removed on the visitor's day", async ({
     page,
   }) => {

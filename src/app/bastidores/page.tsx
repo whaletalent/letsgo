@@ -82,7 +82,7 @@ const AUTOS = [
   },
   {
     t: "Promoções da semana",
-    d: "O pauteiro coleta a cada 2 dias, um job abre os links e descarta os quebrados, e a lista sai sem revisão humana. Os links levam aos sites oficiais: confirme as regras lá antes de comprar.",
+    d: "O pauteiro coleta a cada 2 dias, um job abre os links e descarta os quebrados, e a lista sai sem revisão humana. Os links levam à página de cada promoção, de preferência o site oficial: confirme as regras lá antes de comprar.",
   },
 ];
 

@@ -4,6 +4,7 @@
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { z } from "zod";
+import { isStale } from "./promo-dates";
 
 // A real calendar date: parsed as UTC and formatted back, it must match.
 const isRealDate = (d: string) => {
@@ -35,10 +36,6 @@ export type Promo = z.infer<typeof promoSchema>;
 export type PromoFile = z.infer<typeof promoFileSchema>;
 
 const FILE = "promocoes.json";
-const MAX_AGE_DAYS = 7;
-
-const DAY_MS = 86_400_000;
-const dayNumber = (iso: string) => Date.parse(`${iso}T00:00:00Z`) / DAY_MS;
 
 /**
  * Reads the promo cards. Absent file: `null`. A corrupt file throws, so the
@@ -63,8 +60,7 @@ export function readPromos(
     throw new Error(`${FILE}: ${(error as Error).message}`, { cause: error });
   }
   // Fail closed: a NaN age (invalid `today`) counts as stale.
-  const age = dayNumber(today) - dayNumber(file.updatedAt);
-  if (!(age <= MAX_AGE_DAYS)) return null;
+  if (isStale(file.updatedAt, today)) return null;
   const promos = file.items.filter(
     (p) => !p.validUntil || p.validUntil >= today,
   );

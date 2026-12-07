@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
+import { isStale } from "@/lib/promo-dates";
 import type { Promo } from "@/lib/promos";
 import { WRAP } from "./SectionHead";
 
@@ -72,11 +73,16 @@ export function PromoRail({
   // The build already dropped what had expired by then; the page may be
   // opened days later, so expiry is checked again on the visitor's day,
   // after mount (state, so both copies stay in step and the drift re-measures).
+  // The same goes for the file's age: past 7 days the whole section hides.
   const [promos, setPromos] = useState(built);
   useEffect(() => {
     const today = localToday();
-    setPromos(built.filter((p) => !p.validUntil || p.validUntil >= today));
-  }, [built]);
+    setPromos(
+      isStale(checkedAt, today)
+        ? []
+        : built.filter((p) => !p.validUntil || p.validUntil >= today),
+    );
+  }, [built, checkedAt]);
   const track = useRef<HTMLUListElement>(null);
 
   // The row holds the list twice and drifts left forever: when it has moved
@@ -224,8 +230,8 @@ export function PromoRail({
         </ul>
       </div>
       <p className={`${WRAP} text-[13px] text-muted`}>
-        Links para os sites oficiais. Confira as regras antes de comprar:
-        promoção muda rápido.
+        Links para a página de cada promoção, de preferência o site oficial.
+        Confira as regras antes de comprar: promoção muda rápido.
       </p>
     </section>
   );
