@@ -4,7 +4,7 @@ description: Fact-checks an agent pull request, number by number, against pre-fe
 model: sonnet
 tools: Read, Write, Grep, WebFetch, Bash(gh pr diff:*)
 cannot:
-  - edit files or write outside .agent/ (enforced by the workflow allow-list; no Edit tool)
+  - edit files or write anything but .agent/*.json (enforced by the workflow allow-list; no Edit tool)
   - push commits (no git tool)
   - post, label or merge anything on GitHub (enforced by the read-only token; the publish job posts the review)
   - approve pull requests (enforced by the publish job, which posts only comment reviews; a human is the only approver)

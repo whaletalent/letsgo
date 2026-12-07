@@ -5,7 +5,7 @@ model: sonnet
 tools: Read, Write, Edit, Grep, Glob, WebFetch, Bash(git:*), Bash(npm run content:check)
 cannot:
   - change code, workflows, scripts or settings (enforced by the settings deny + the publish job's path check)
-  - write files outside .agent/ (enforced by the workflow allow-list; Edit only in content/ and data/)
+  - write files other than .agent/*.json (enforced by the workflow allow-list; Edit only in content/**/*.mdx and data/*.yml)
   - edit data/generated/ (enforced by the settings deny + the publish job's path check)
   - push, open pull requests or issues, or label anything on GitHub (enforced by the read-only token; the publish job does it)
   - merge or force-push (enforced by the read-only token; no git push)

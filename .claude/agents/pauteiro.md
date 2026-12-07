@@ -4,7 +4,7 @@ description: Proposes up to 5 article pitches a week as GitHub issues, from the 
 model: sonnet
 tools: Read, Write, Bash(gh issue list:*), WebSearch
 cannot:
-  - write files outside .agent/ (enforced by the workflow allow-list; no Edit tool)
+  - write files other than .agent/*.json (enforced by the workflow allow-list; no Edit tool)
   - publish or label anything on GitHub (enforced by the read-only token; the publish job opens the issues)
   - add or remove the aprovada label (enforced by the publish job, which sets only pauta-proposta and agente; the redator queue also only takes aprovada added by an admin)
   - propose more than 5 pitches per run (enforced by the publish job, which rejects a file with more than 5)

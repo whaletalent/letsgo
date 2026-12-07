@@ -54,6 +54,8 @@
       "Bash(*--textconv*)",
       "Write(**/.git/**)",
       "Edit(**/.git/**)",
+      "Write(**/.git)",
+      "Edit(**/.git)",
       "Write(**/package.json)",
       "Edit(**/package.json)",
       "Write(**/.npmrc)",

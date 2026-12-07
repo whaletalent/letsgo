@@ -36,7 +36,9 @@ const steps = (wf: Workflow) => Object.values(wf.jobs).flatMap((j) => j.steps);
 
 const NARROW_GIT = [
   "Bash(git checkout -b agent/*)",
-  "Bash(git add *)",
+  "Bash(git add content)",
+  "Bash(git add data)",
+  "Bash(git add content data)",
   "Bash(git commit -m *)",
   "Bash(git status*)",
   "Bash(git diff)",
@@ -53,8 +55,8 @@ const AGENTS = {
     maxTurns: 15,
     allowed: [
       "Read(./**)",
-      "Write(./.agent/**)",
-      "Edit(./.agent/**)",
+      "Write(./.agent/*.json)",
+      "Edit(./.agent/*.json)",
       "Bash(gh issue list:*)",
       "WebSearch",
     ],
@@ -68,8 +70,8 @@ const AGENTS = {
       "Edit(./content/**/*.mdx)",
       "Write(./data/*.yml)",
       "Edit(./data/*.yml)",
-      "Write(./.agent/**)",
-      "Edit(./.agent/**)",
+      "Write(./.agent/*.json)",
+      "Edit(./.agent/*.json)",
       "WebFetch",
       ...NARROW_GIT,
       "Bash(npm run content:check)",
@@ -80,8 +82,8 @@ const AGENTS = {
     maxTurns: 20,
     allowed: [
       "Read(./**)",
-      "Write(./.agent/**)",
-      "Edit(./.agent/**)",
+      "Write(./.agent/*.json)",
+      "Edit(./.agent/*.json)",
       "WebFetch",
       `Bash(gh pr diff ${PR})`,
     ],
@@ -93,8 +95,8 @@ const AGENTS = {
       "Read(./**)",
       "Edit(./content/**/*.mdx)",
       "Edit(./data/*.yml)",
-      "Write(./.agent/**)",
-      "Edit(./.agent/**)",
+      "Write(./.agent/*.json)",
+      "Edit(./.agent/*.json)",
       "WebFetch",
       ...NARROW_GIT,
       "Bash(npm run content:check)",
@@ -155,9 +157,19 @@ const CI_ONLY_DENY = [
   "Bash(*$RUNNER_TEMP*)",
   "Bash(*$GITHUB_*)",
   // A nested repository or package in content/ would let `cd content && git
-  // status` (core.fsmonitor) or `npm run` from there run code.
+  // status` (core.fsmonitor) or `npm run` from there run code. The CLI checks
+  // each part of a compound command; the `*&& cd *` forms are a backstop.
+  // Not `*cd *`: that would also catch commit messages and slugs.
   "Bash(cd:*)",
-  "Bash(*cd *)",
+  "Bash(cd *)",
+  "Bash(*&& cd *)",
+  "Bash(*; cd *)",
+  "Bash(*|| cd *)",
+  // A forced add stages ignored paths (.agent/), and a gitlink there makes
+  // git status and git diff run git inside the nested repository.
+  "Bash(git add *-f*)",
+  "Bash(git add *--force*)",
+  "Bash(git submodule:*)",
 ];
 
 // Denies that .claude/settings.json must hold (mirrored from the workflows).
@@ -174,6 +186,9 @@ const SETTINGS_MUST_DENY = [
   // form (it covers the Write tool too); the Write form is kept for clarity.
   "Write(**/.git/**)",
   "Edit(**/.git/**)",
+  // A file named .git (a gitfile, `gitdir: …`) is a nested repository too.
+  "Write(**/.git)",
+  "Edit(**/.git)",
   "Write(**/package.json)",
   "Edit(**/package.json)",
   "Write(**/.npmrc)",
@@ -259,7 +274,7 @@ const WRITE_TOKEN = "${{ steps.app-write.outputs.token }}";
 
 // Read-only GitHub commands the agents may run, and nothing else under Bash.
 const ALLOWED_BASH =
-  /^Bash\((gh issue list:\*|gh pr diff \$\{\{ github\.event\.pull_request\.number \}\}|git (checkout -b agent\/\*|add \*|commit -m \*|status\*|diff|diff --stat\*|diff --name-only\*|log --oneline\*)|npm run content:check)\)$/;
+  /^Bash\((gh issue list:\*|gh pr diff \$\{\{ github\.event\.pull_request\.number \}\}|git (checkout -b agent\/\*|add (content|data|content data)|commit -m \*|status\*|diff|diff --stat\*|diff --name-only\*|log --oneline\*)|npm run content:check)\)$/;
 const GH_WRITE =
   /gh (issue|pr) (create|edit|comment|review|close|merge|reopen|delete|ready)|gh (api|label|release|repo|workflow|secret)|git push/;
 
@@ -870,6 +885,11 @@ const RUNS_CODE = [
   "content/.git/hooks/post-checkout",
   "data/.git/config",
   ".agent/.git/config",
+  // Gitfiles: a file named .git that points at a repository elsewhere.
+  ".agent/sub/.git",
+  "content/sub/.git",
+  "data/sub/.git",
+  ".git",
   ".git/config",
   "content/package.json",
   "data/package.json",
@@ -905,7 +925,7 @@ for (const name of ["redator", "manutencao"]) {
       if (/^(Write|Edit)\(/.test(rule))
         assert.match(
           rule,
-          /^(Write|Edit)\((\.\/content\/\*\*\/\*\.mdx|\.\/data\/\*\.yml|\.\/\.agent\/\*\*)\)$/,
+          /^(Write|Edit)\((\.\/content\/\*\*\/\*\.mdx|\.\/data\/\*\.yml|\.\/\.agent\/\*\.json)\)$/,
           rule,
         );
     const allowed = (path: string) =>
@@ -970,3 +990,91 @@ test("settings.json denies the files that make git or npm run code", () => {
   // cd stays allowed for people working locally; the CI sessions deny it.
   assert.ok(!settingsDeny.includes("Bash(cd:*)"));
 });
+
+// The scratch directory takes only the JSON files the agents write. Anything
+// else there (a gitfile and the repository it points at) is refused.
+const NOT_SCRATCH = [
+  ".agent/sub/.git",
+  ".agent/x/HEAD",
+  ".agent/x/refs/heads/main",
+  ".agent/x/config",
+  ".agent/x.md",
+  ".agent/sub/pr.json",
+];
+
+for (const name of Object.keys(AGENTS)) {
+  test(`${name}: .agent/ takes only top-level JSON files`, () => {
+    const args = argv(String(claudeStep(load(name)).with?.claude_args));
+    const allow = list(flag(args, "--allowedTools"));
+    const deny = list(flag(args, "--disallowedTools"));
+    const scratch = allow.filter((r) => r.includes(".agent"));
+    assert.deepEqual(scratch, [
+      "Write(./.agent/*.json)",
+      "Edit(./.agent/*.json)",
+    ]);
+    const allowed = (path: string) =>
+      allow.some(
+        (r) => pathMatches(r, "Edit", path) || pathMatches(r, "Write", path),
+      );
+    assert.ok(allowed(".agent/pr.json"));
+    for (const path of NOT_SCRATCH)
+      assert.ok(
+        !allowed(path) || deny.some((r) => pathMatches(r, "Edit", path)),
+        `${name}: may write ${path}`,
+      );
+    assert.ok(deny.some((r) => pathMatches(r, "Edit", ".agent/sub/.git")));
+  });
+}
+
+for (const name of ["redator", "manutencao"]) {
+  test(`${name}: git add takes only content and data, never forced`, () => {
+    const args = argv(String(claudeStep(load(name)).with?.claude_args));
+    const allow = list(flag(args, "--allowedTools"));
+    const deny = list(flag(args, "--disallowedTools"));
+    const isAllowed = (cmd: string) =>
+      allow.some((r) => matches(r, cmd)) && !deny.some((r) => matches(r, cmd));
+    for (const cmd of [
+      "git add content",
+      "git add data",
+      "git add content data",
+    ])
+      assert.ok(isAllowed(cmd), cmd);
+    for (const cmd of [
+      "git add -f .agent/sub",
+      "git add --force .agent/sub",
+      "git add content -f",
+      "git add content data --force",
+      "git submodule add ./x content/x",
+    ])
+      assert.ok(
+        deny.some((r) => matches(r, cmd)),
+        `${name}: not denied: ${cmd}`,
+      );
+    for (const cmd of [
+      "git add .agent",
+      "git add .agent/sub",
+      "git add .",
+      "git add -A",
+      "git add content/../.agent",
+    ])
+      assert.ok(!isAllowed(cmd), `${name}: allowed: ${cmd}`);
+  });
+
+  test(`${name}: commit messages with "cd " in a word still pass`, () => {
+    const args = argv(String(claudeStep(load(name)).with?.claude_args));
+    const allow = list(flag(args, "--allowedTools"));
+    const deny = list(flag(args, "--disallowedTools"));
+    for (const cmd of [
+      "git commit -m 'feat(content): abcd-x'",
+      "git commit -m 'fix(content): abcd efg'",
+      "git checkout -b agent/12-abcd-x",
+    ]) {
+      assert.ok(
+        allow.some((r) => matches(r, cmd)),
+        `not allowed: ${cmd}`,
+      );
+      const hit = deny.filter((r) => matches(r, cmd));
+      assert.deepEqual(hit, [], `${cmd} hits ${hit.join(", ")}`);
+    }
+  });
+}

@@ -4,7 +4,7 @@ description: Writes one article and its SEO for an approved pitch issue, checks 
 model: sonnet
 tools: Read, Write, Edit, Grep, Glob, WebFetch, Bash(git:*), Bash(npm run content:check)
 cannot:
-  - change files outside content/ and data/ (enforced by the workflow allow-list + the publish job's path check)
+  - change files other than content/**/*.mdx, data/*.yml and .agent/*.json (enforced by the workflow allow-list + the publish job's path check)
   - edit data/generated/ (enforced by the settings deny + the publish job's path check)
   - push, open pull requests or label anything on GitHub (enforced by the read-only token; the publish job pushes and opens the PR)
   - merge or force-push (enforced by the read-only token; no git push)

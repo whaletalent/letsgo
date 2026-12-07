@@ -99,8 +99,8 @@ jobs:
             --strict-mcp-config
             --permission-mode default
             --allowedTools 'Read(./**)'
-            --allowedTools 'Write(./.agent/**)'
-            --allowedTools 'Edit(./.agent/**)'
+            --allowedTools 'Write(./.agent/*.json)'
+            --allowedTools 'Edit(./.agent/*.json)'
             --allowedTools 'Bash(gh issue list:*)'
             --allowedTools 'WebSearch'
             --disallowedTools 'Write(.github/**)'
@@ -155,6 +155,8 @@ jobs:
             --disallowedTools 'Bash(*--textconv*)'
             --disallowedTools 'Write(**/.git/**)'
             --disallowedTools 'Edit(**/.git/**)'
+            --disallowedTools 'Write(**/.git)'
+            --disallowedTools 'Edit(**/.git)'
             --disallowedTools 'Write(**/package.json)'
             --disallowedTools 'Edit(**/package.json)'
             --disallowedTools 'Write(**/.npmrc)'
@@ -203,7 +205,13 @@ jobs:
             --disallowedTools 'Bash(*$RUNNER_TEMP*)'
             --disallowedTools 'Bash(*$GITHUB_*)'
             --disallowedTools 'Bash(cd:*)'
-            --disallowedTools 'Bash(*cd *)'
+            --disallowedTools 'Bash(cd *)'
+            --disallowedTools 'Bash(*&& cd *)'
+            --disallowedTools 'Bash(*; cd *)'
+            --disallowedTools 'Bash(*|| cd *)'
+            --disallowedTools 'Bash(git add *-f*)'
+            --disallowedTools 'Bash(git add *--force*)'
+            --disallowedTools 'Bash(git submodule:*)'
 
       - name: Usage summary
         if: always() && steps.claude.outcome != 'skipped'
