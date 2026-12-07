@@ -81,7 +81,7 @@ export async function checkPromos(
     out.push({
       title: item.title,
       highlight: item.highlight,
-      url: item.url,
+      url: finalUrl,
       source,
       checkedAt: today,
       ...(item.validUntil ? { validUntil: item.validUntil } : {}),

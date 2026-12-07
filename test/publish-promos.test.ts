@@ -47,6 +47,26 @@ test("redirect to another host: final host is the source, www stripped", async (
   assert.equal(out[0].source, "final.example");
 });
 
+test("the card links to the checked final URL, which also drives de-dup", async () => {
+  const get: GetPage = async () => ({
+    status: 200,
+    type: "",
+    text: "",
+    url: "https://www.final.example/x",
+  });
+  const out = await checkPromos(
+    [
+      item("a", { url: "https://bit.ly/a" }),
+      item("b", { url: "https://bit.ly/b" }),
+    ],
+    get,
+    TODAY,
+  );
+  assert.equal(out.length, 1);
+  assert.equal(out[0].url, "https://www.final.example/x");
+  assert.equal(out[0].source, "final.example");
+});
+
 test("only a leading www label is stripped", async () => {
   const get: GetPage = async () => ({
     status: 200,
