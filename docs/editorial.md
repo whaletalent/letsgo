@@ -120,3 +120,62 @@ after 3 tries, they open a draft pull request listing the failures instead.
 - The first paragraph (ignoring headings, `>` quotes, imports) contains at
   least one word of 4+ letters from the title. So start the body with a text
   paragraph: no JSX or component (`<Callout>`, `<Figure>`) before it.
+
+## Promoções
+
+The home page shows a rail of current promotions. The pauteiro collects them
+every 2 days (`.github/workflows/promocoes.yml`); a later job validates every
+item, opens every link and publishes only the ones that pass.
+
+### What counts
+
+- Current airline fares from or to Brazil (a route at a low price in reais or
+  in miles).
+- Miles transfer bonuses (bank or card points to an airline program).
+- Discounts on buying points or miles.
+- Award sales: reduced miles prices on a route or season.
+
+All of them must matter to Brazilian travellers. Nothing older than the
+current week: an offer announced earlier and still open counts only if its
+page shows it is still running. When in doubt, leave it out; 4 solid items
+beat 12 weak ones.
+
+### Links
+
+- Prefer the official page of the airline, the program or the bank (the
+  promotion page or its rules) over news or blog sites.
+- Never an affiliate link, a tracking link or a shortened link (`bit.ly` and
+  the like). `https` only.
+- One promotion per item; don't list the same offer twice.
+
+### Card text (pt-BR)
+
+- `title`: 3–40 characters, what the offer is. "Transferência bonificada na
+  Azul", "Passagem para Miami por 17000 milhas".
+- `highlight`: 3–40 characters, the number that matters. "até 100% de bônus".
+- Every number comes from the page you link. Never invent a price, a bonus or
+  a date, and never round a number up.
+- `validUntil`: an ISO date (`2026-12-15`), only when the page states the end
+  date. Otherwise leave it out.
+
+### Output
+
+Write one JSON object to `.agent/promos.json`, with at most 12 items and no
+other keys (no `source`, no `checkedAt`: the publish job sets those):
+
+```json
+{
+  "items": [
+    {
+      "title": "Transferência bonificada na Azul",
+      "highlight": "até 100% de bônus",
+      "url": "https://www.voeazul.com.br/…",
+      "validUntil": "2026-12-15"
+    }
+  ]
+}
+```
+
+The publish job drops any item whose link fails, redirects to `http`, repeats
+another item's final URL or has a `validUntil` in the past, and keeps at most 8.
+A file that doesn't match this shape publishes nothing.
