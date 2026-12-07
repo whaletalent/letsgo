@@ -29,6 +29,7 @@ npm run build
 - `src/app/…`: Next.js App Router pages; `next build` exports a static site to `out/`.
 - `test/…`: Node test runner tests, run with `tsx`.
 - No backend: everything is built at deploy time.
+- Content agents (`.claude/agents/`) follow `docs/editorial.md`, not this file.
 
 ## Conventions
 

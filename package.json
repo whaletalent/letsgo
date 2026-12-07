@@ -14,13 +14,17 @@
     "typecheck": "tsc --noEmit",
     "test": "tsx --test --test-reporter=spec \"test/**/*.test.ts\"",
     "e2e": "playwright test",
+    "content:check": "velite build --silent && tsx scripts/seo-check.ts",
     "data:ptax": "tsx scripts/fetch-ptax.ts",
     "data:routes": "tsx scripts/fetch-routes.ts",
+    "eval:checador": "tsx scripts/eval-checador.ts",
     "pretest": "velite build --strict",
     "pretypecheck": "velite build --strict"
   },
   "dependencies": {
+    "@mozilla/readability": "^0.6.0",
     "@tailwindcss/postcss": "^4.3.5",
+    "linkedom": "^0.18.15",
     "next": "^16.5.0",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",

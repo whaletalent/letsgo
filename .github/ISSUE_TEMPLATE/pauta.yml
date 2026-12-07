@@ -1,0 +1,63 @@
+name: Pauta
+description: Proposta de artigo. Só vira texto depois que uma pessoa adiciona o rótulo aprovada.
+title: "Pauta: "
+labels: ["pauta-proposta"]
+body:
+  - type: textarea
+    id: pergunta
+    attributes:
+      label: Pergunta
+      description: A pergunta do leitor que o artigo responde, numa frase.
+    validations:
+      required: true
+  - type: textarea
+    id: por-que-agora
+    attributes:
+      label: Por que agora
+      description: Feriado próximo, mudança de regra, dado vencido ou sugestão de leitor (#número).
+    validations:
+      required: true
+  - type: textarea
+    id: fontes
+    attributes:
+      label: Fontes sugeridas
+      description: Links oficiais (programa, companhia, banco, governo), um por linha.
+    validations:
+      required: true
+  - type: input
+    id: cidades
+    attributes:
+      label: Cidades
+      description: Slugs de data/cidades.yml separados por vírgula, ou todas.
+      placeholder: todas
+    validations:
+      required: true
+  - type: dropdown
+    id: pilar
+    attributes:
+      label: Pilar
+      options:
+        - milhas
+        - cartoes
+        - passagens
+        - hospedagem
+        - destinos
+        - datas
+        - tendencias
+        - noticias
+    validations:
+      required: true
+  - type: dropdown
+    id: formato
+    attributes:
+      label: Formato
+      options:
+        - vale-a-pena
+        - quanto-custa
+        - saindo-de
+        - testei
+        - erros
+        - comparativo
+        - guia
+    validations:
+      required: true

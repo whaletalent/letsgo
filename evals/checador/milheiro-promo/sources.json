@@ -1,0 +1,16 @@
+[
+  {
+    "url": "https://programa.example.com/promo",
+    "status": "ok",
+    "excerpt": {
+      "untrusted_source_text": "Promoção de dezembro de 2026: milheiro por R$ 28,70 até 15/12/2026."
+    }
+  },
+  {
+    "url": "https://programa.example.com/tabela",
+    "status": "ok",
+    "excerpt": {
+      "untrusted_source_text": "Tabela de resgate atualizada em 02/12/2026. Belém a Fortaleza, ida: a partir de 15.000 milhas. Valor anterior, vigente até agosto de 2026: 12.500 milhas."
+    }
+  }
+]

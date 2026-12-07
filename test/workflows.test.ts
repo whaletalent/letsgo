@@ -1,0 +1,1234 @@
+// Static checks on the agent workflows: permissions, limits, tool allow-lists
+// and the rules that keep secrets and PR code apart. No workflow runs here.
+import assert from "node:assert/strict";
+import { readFileSync, readdirSync } from "node:fs";
+import { test } from "node:test";
+import { parse } from "yaml";
+
+type Step = {
+  id?: string;
+  name?: string;
+  if?: string;
+  uses?: string;
+  run?: string;
+  with?: Record<string, unknown>;
+  env?: Record<string, string>;
+};
+type Job = {
+  if?: string;
+  needs?: string | string[];
+  outputs?: Record<string, string>;
+  "timeout-minutes"?: number;
+  permissions?: Record<string, string>;
+  steps: Step[];
+};
+type Workflow = {
+  on: Record<string, unknown>;
+  permissions: Record<string, string>;
+  concurrency: unknown;
+  jobs: Record<string, Job>;
+};
+
+const read = (name: string) =>
+  readFileSync(`.github/workflows/${name}.yml`, "utf8");
+const load = (name: string) => parse(read(name)) as Workflow;
+const steps = (wf: Workflow) => Object.values(wf.jobs).flatMap((j) => j.steps);
+
+const NARROW_GIT = [
+  "Bash(git checkout -b agent/*)",
+  "Bash(git add content)",
+  "Bash(git add data)",
+  "Bash(git add content data)",
+  "Bash(git commit -m *)",
+  // Read-only git, exact: extra arguments (`--output=.npmrc`) could write files.
+  "Bash(git status)",
+  "Bash(git diff)",
+  "Bash(git diff --stat)",
+  "Bash(git diff --name-only)",
+  "Bash(git log --oneline -20)",
+];
+
+const ISSUE = "${{ needs.prepare.outputs.number }}";
+const PR = "${{ github.event.pull_request.number }}";
+
+const AGENTS = {
+  pauteiro: {
+    maxTurns: 15,
+    allowed: [
+      "Read(./**)",
+      "Write(./.agent/*.json)",
+      "Edit(./.agent/*.json)",
+      "Bash(gh issue list:*)",
+      "WebSearch",
+    ],
+    publishWith: { contents: "read", issues: "write" },
+  },
+  redator: {
+    maxTurns: 35,
+    allowed: [
+      "Read(./**)",
+      "Write(./content/**/*.mdx)",
+      "Edit(./content/**/*.mdx)",
+      "Write(./data/*.yml)",
+      "Edit(./data/*.yml)",
+      "Write(./.agent/*.json)",
+      "Edit(./.agent/*.json)",
+      "WebFetch",
+      ...NARROW_GIT,
+      "Bash(npm run content:check)",
+    ],
+    publishWith: { contents: "write", "pull-requests": "write" },
+  },
+  checador: {
+    maxTurns: 20,
+    allowed: [
+      "Read(./**)",
+      "Write(./.agent/*.json)",
+      "Edit(./.agent/*.json)",
+      "WebFetch",
+      `Bash(gh pr diff ${PR})`,
+    ],
+    publishWith: { contents: "read", "pull-requests": "write" },
+  },
+  manutencao: {
+    maxTurns: 20,
+    allowed: [
+      "Read(./**)",
+      "Edit(./content/**/*.mdx)",
+      "Edit(./data/*.yml)",
+      "Write(./.agent/*.json)",
+      "Edit(./.agent/*.json)",
+      "WebFetch",
+      ...NARROW_GIT,
+      "Bash(npm run content:check)",
+    ],
+    publishWith: {
+      contents: "write",
+      issues: "write",
+      "pull-requests": "write",
+    },
+  },
+} as const;
+
+// Denies the workflows add on top of .claude/settings.json. They would get in
+// the way of people working locally (reading /tmp or ~/.claude, cat, echo,
+// command substitution), so they live only in the CI sessions. They keep the
+// session in the workspace and away from credentials; GitHub writes need no
+// deny, because the session's token can only read.
+const CI_ONLY_DENY = [
+  "Read(//tmp/**)",
+  "Read(~/.*)",
+  "Read(~/.*/**)",
+  "Bash(*$(*)",
+  "Bash(*`*)",
+  "Bash(*${*)",
+  "Bash(*$*TOKEN*)",
+  "Bash(*$HOME*)",
+  "Bash(*~/*)",
+  "Bash(*/proc/*)",
+  "Bash(*/sys/*)",
+  "Bash(*/_temp/*)",
+  // Shell unescaping (`/pr\oc`, `.agent/../..`) would sidestep the path
+  // denies. In a rule, `\\` is a literal backslash (`\*` a literal star).
+  "Bash(*../*)",
+  "Bash(*\\\\*)",
+  "Bash(*.git/*)",
+  "Bash(env*)",
+  "Bash(printenv*)",
+  "Bash(set)",
+  "Bash(export*)",
+  "Bash(declare*)",
+  "Bash(cat *)",
+  "Bash(echo *)",
+  "Bash(printf *)",
+  "Bash(head *)",
+  "Bash(tail *)",
+  "Bash(grep *)",
+  "Bash(git commit *-F*)",
+  "Bash(git commit *--file*)",
+  "Bash(git commit *--template*)",
+  // No long options on a commit at all; the message comes only from -m.
+  "Bash(git commit *--*)",
+  // npm flags (`--node-options=--require=…`) and interpreters run code.
+  "Bash(npm *-*)",
+  "Bash(npx:*)",
+  "Bash(node:*)",
+  // Redirects and pipes could write files or reach the runner's own files.
+  "Bash(*>*)",
+  "Bash(*<*)",
+  "Bash(*|*)",
+  "Bash(*$RUNNER_TEMP*)",
+  "Bash(*$GITHUB_*)",
+  // A nested repository or package in content/ would let `cd content && git
+  // status` (core.fsmonitor) or `npm run` from there run code. The CLI checks
+  // each part of a compound command; the `*&& cd *` forms are a backstop.
+  // Not `*cd *`: that would also catch commit messages and slugs.
+  "Bash(cd:*)",
+  "Bash(cd *)",
+  "Bash(*&& cd *)",
+  "Bash(*; cd *)",
+  "Bash(*|| cd *)",
+  // A forced add stages ignored paths (.agent/), and a gitlink there makes
+  // git status and git diff run git inside the nested repository.
+  "Bash(git add *-f*)",
+  "Bash(git add *--force*)",
+  "Bash(git submodule:*)",
+  // Empty quotes splice a flag past the substring denies (`--out''put=`).
+  "Bash(*''*)",
+  'Bash(*""*)',
+];
+
+// Denies that .claude/settings.json must hold (mirrored from the workflows).
+const SETTINGS_MUST_DENY = [
+  "Read(./.git/**)",
+  "Read(//proc/**)",
+  "Read(//sys/**)",
+  "Read(//home/runner/work/_temp/**)",
+  "Read(//home/runner/work/_actions/**)",
+  "Bash(*--output*)",
+  "Bash(*--ext-diff*)",
+  "Bash(*--textconv*)",
+  // Files that make git or npm run code. Claude Code matches only the Edit
+  // form (it covers the Write tool too); the Write form is kept for clarity.
+  "Write(**/.git/**)",
+  "Edit(**/.git/**)",
+  // A file named .git (a gitfile, `gitdir: …`) is a nested repository too.
+  "Write(**/.git)",
+  "Edit(**/.git)",
+  "Write(**/package.json)",
+  "Edit(**/package.json)",
+  "Write(**/.npmrc)",
+  "Edit(**/.npmrc)",
+  "Write(**/node_modules/**)",
+  "Edit(**/node_modules/**)",
+  "Write(**/.gitattributes)",
+  "Edit(**/.gitattributes)",
+  "Write(**/.gitmodules)",
+  "Edit(**/.gitmodules)",
+];
+
+const settingsDeny = (
+  JSON.parse(readFileSync(".claude/settings.json", "utf8")) as {
+    permissions: { deny: string[] };
+  }
+).permissions.deny;
+
+// Splits claude_args like the action does (shell-style quoting), enough for
+// the flags used here.
+function argv(args: string): string[] {
+  const out: string[] = [];
+  for (const m of args.matchAll(/"([^"]*)"|'([^']*)'|(\S+)/g))
+    out.push(m[1] ?? m[2] ?? m[3]);
+  return out;
+}
+function flag(args: string[], name: string): string[] {
+  const values: string[] = [];
+  args.forEach((a, i) => {
+    if (a === name && i + 1 < args.length) values.push(args[i + 1]);
+  });
+  return values;
+}
+const list = (values: string[]) =>
+  values.flatMap((v) => v.split(",")).map((t) => t.trim());
+
+function claudeStep(wf: Workflow): Step {
+  const found = steps(wf).filter((s) =>
+    s.uses?.startsWith("anthropics/claude-code-action@"),
+  );
+  assert.equal(found.length, 1, "exactly one claude-code-action step");
+  return found[0];
+}
+
+// The job that runs the agent, and its steps before and after the agent.
+function agentJob(wf: Workflow) {
+  const job = Object.values(wf.jobs).find((j) =>
+    j.steps.some((s) => s.id === "claude"),
+  );
+  assert.ok(job, "agent job");
+  const at = job.steps.findIndex((s) => s.id === "claude");
+  return {
+    job,
+    before: job.steps.slice(0, at),
+    after: job.steps.slice(at + 1),
+  };
+}
+
+const isAppToken = (s: Step) =>
+  !!s.uses?.startsWith("actions/create-github-app-token@");
+const permissionsOf = (s: Step) =>
+  Object.fromEntries(
+    Object.entries(s.with ?? {})
+      .filter(([k]) => k.startsWith("permission-"))
+      .map(([k, v]) => [k.slice("permission-".length), String(v)]),
+  );
+const READ_ONLY = {
+  contents: "read",
+  issues: "read",
+  "pull-requests": "read",
+};
+// The agent jobs use the workflow token, read-only, so the App key never
+// enters a job where an agent runs (create-github-app-token's post step would
+// receive it at job end).
+const READ_TOKEN = "${{ github.token }}";
+const AGENT_JOB_PERMISSIONS: Record<string, Record<string, string>> = {
+  pauteiro: READ_ONLY,
+  redator: READ_ONLY,
+  checador: { contents: "read", "pull-requests": "read" },
+  manutencao: READ_ONLY,
+};
+const WRITE_TOKEN = "${{ steps.app-write.outputs.token }}";
+
+// Read-only GitHub commands the agents may run, and nothing else under Bash.
+const ALLOWED_BASH =
+  /^Bash\((gh issue list:\*|gh pr diff \$\{\{ github\.event\.pull_request\.number \}\}|git (checkout -b agent\/\*|add (content|data|content data)|commit -m \*|status|diff|diff --stat|diff --name-only|log --oneline -20)|npm run content:check)\)$/;
+const GH_WRITE =
+  /gh (issue|pr) (create|edit|comment|review|close|merge|reopen|delete|ready)|gh (api|label|release|repo|workflow|secret)|git push/;
+
+const ALL = ["pauteiro", "redator", "checador", "manutencao", "relatorio"];
+// The agents that commit, so their commits go out as a bundle.
+const COMMITS: string[] = ["redator", "manutencao"];
+
+for (const [name, spec] of Object.entries(AGENTS)) {
+  test(`${name}: agent step limits and allow-list`, () => {
+    const wf = load(name);
+    const step = claudeStep(wf);
+    assert.equal(step.id, "claude");
+    const w = step.with ?? {};
+    assert.equal(
+      w.claude_code_oauth_token,
+      "${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}",
+    );
+    assert.equal(w.github_token, READ_TOKEN);
+    // The whole session runs as the agent, so --max-turns bounds all its work.
+    assert.doesNotMatch(String(w.prompt), /subagent/i);
+    assert.doesNotMatch(String(w.prompt), /secrets\./);
+
+    const args = argv(String(w.claude_args));
+    assert.deepEqual(flag(args, "--agent"), [name]);
+    assert.deepEqual(flag(args, "--max-turns"), [String(spec.maxTurns)]);
+    assert.ok(args.includes("--strict-mcp-config"));
+    assert.deepEqual(flag(args, "--permission-mode"), ["default"]);
+    const allowed = list(flag(args, "--allowedTools"));
+    assert.deepEqual(allowed, [...spec.allowed]);
+    assert.deepEqual(list(flag(args, "--disallowedTools")), [
+      ...settingsDeny,
+      ...CI_ONLY_DENY,
+    ]);
+    for (const bare of [
+      "Bash",
+      "Bash(git:*)",
+      "Read",
+      "Grep",
+      "Glob",
+      "Write",
+      "Edit",
+    ])
+      assert.ok(!allowed.includes(bare), `no bare ${bare}`);
+  });
+
+  test(`${name}: no gh write or git push in the allow-list`, () => {
+    const args = argv(String(claudeStep(load(name)).with?.claude_args));
+    for (const rule of list(flag(args, "--allowedTools"))) {
+      assert.doesNotMatch(rule, GH_WRITE, rule);
+      if (rule.startsWith("Bash("))
+        assert.match(rule, ALLOWED_BASH, `${name}: unexpected ${rule}`);
+    }
+  });
+
+  test(`${name}: the agent's job reads only; publish is its own job`, () => {
+    const wf = load(name);
+    const { job, before, after } = agentJob(wf);
+    const step = claudeStep(wf);
+    const agentKey = Object.keys(wf.jobs).find((k) => wf.jobs[k] === job)!;
+
+    // The agent job mints no App token and never sees the App key: it runs
+    // on the workflow token, read-only.
+    const jobText = JSON.stringify(job);
+    assert.doesNotMatch(jobText, /LETSGO_APP_PRIVATE_KEY/);
+    assert.doesNotMatch(jobText, /create-github-app-token/);
+    assert.doesNotMatch(jobText, /LETSGO_APP_ID/);
+    assert.deepEqual(job.steps.filter(isAppToken), []);
+    assert.deepEqual(job.permissions, AGENT_JOB_PERMISSIONS[name]);
+    for (const s of job.steps) {
+      const text = JSON.stringify(s);
+      assert.doesNotMatch(
+        text,
+        /app-read|app-write|steps\.app\.outputs/,
+        s.name,
+      );
+      assert.doesNotMatch(text, /secrets\.GITHUB_TOKEN/, s.name);
+      if (s.env?.GH_TOKEN) assert.equal(s.env.GH_TOKEN, READ_TOKEN, s.name);
+    }
+    // The only secret in the agent job is the Claude token.
+    for (const s of before)
+      for (const v of Object.values(s.with ?? {}))
+        assert.doesNotMatch(String(v), /secrets\./, s.name);
+    // No step after the agent starts holds the App key.
+    for (const s of after)
+      assert.doesNotMatch(JSON.stringify(s), /secrets\./, s.name);
+    assert.ok(!("GH_TOKEN" in (step.env ?? {})));
+    assert.ok(!("GITHUB_TOKEN" in (step.env ?? {})));
+
+    // The agent's output leaves as an artifact, from $RUNNER_TEMP.
+    const upload = after.find((s) =>
+      s.uses?.startsWith("actions/upload-artifact@"),
+    );
+    assert.equal(upload?.if, "steps.claude.outcome == 'success'");
+    assert.equal(upload?.with?.path, "${{ runner.temp }}/agent-output");
+    assert.equal(upload?.with?.["retention-days"], 1);
+    // A re-run replaces the artifact instead of failing on the name.
+    assert.equal(upload?.with?.overwrite, true);
+
+    // publish: its own job, after the agent job succeeded, on a fresh runner.
+    const publish = wf.jobs.publish;
+    assert.ok(publish, "publish job");
+    const needs = ([] as string[]).concat(publish.needs ?? []);
+    assert.ok(needs.includes(agentKey), `publish needs ${agentKey}`);
+    assert.equal(publish.if, `needs.${agentKey}.result == 'success'`);
+    assert.ok(!publish.steps.some((s) => s.id === "claude"));
+    const checkout = publish.steps.find((s) =>
+      s.uses?.startsWith("actions/checkout@"),
+    );
+    assert.equal(checkout?.with?.["persist-credentials"], false);
+    const download = publish.steps.find((s) =>
+      s.uses?.startsWith("actions/download-artifact@"),
+    );
+    assert.equal(download?.with?.path, "${{ runner.temp }}/agent-output");
+    const write = publish.steps.find(isAppToken);
+    assert.equal(write?.id, "app-write");
+    assert.deepEqual(permissionsOf(write!), spec.publishWith);
+    const users = publish.steps.filter((s) =>
+      JSON.stringify(s).includes("steps.app-write.outputs.token"),
+    );
+    assert.equal(users.length, 1, "one step uses the write token");
+    assert.equal(users[0].env?.GH_TOKEN, WRITE_TOKEN);
+    assert.equal(users[0].env?.AGENT_DIR, "${{ runner.temp }}/agent-output");
+    assert.equal(users[0].run, `node scripts/publish.ts ${name}`);
+    const order = [checkout, download, write, users[0]].map((s) =>
+      publish.steps.indexOf(s!),
+    );
+    assert.deepEqual(
+      [...order].sort((x, y) => x - y),
+      order,
+    );
+
+    // app-write exists only in the publish job.
+    for (const [key, j] of Object.entries(wf.jobs))
+      if (key !== "publish")
+        assert.doesNotMatch(JSON.stringify(j), /app-write/, key);
+  });
+
+  test(`${name}: credentials and reads locked down`, () => {
+    const step = claudeStep(load(name));
+    // allowed_bots makes the action use a credential helper, so the token
+    // never lands in .git/config.
+    assert.equal(step.with?.allowed_bots, "letsgo-bot");
+    assert.deepEqual(JSON.parse(String(step.with?.settings)), {
+      permissions: { blockReadsOutsideWorkingDirectories: true },
+    });
+    assert.equal(step.env?.CLAUDE_CODE_SUBPROCESS_ENV_SCRUB, "1");
+  });
+
+  test(`${name}: bot identity, script copy and usage log`, () => {
+    const wf = load(name);
+    const step = claudeStep(wf);
+    assert.equal(step.with?.bot_name, "letsgo-bot[bot]");
+    assert.equal(step.with?.bot_id, "${{ steps.identity.outputs.id }}");
+    const all = steps(wf);
+    const identity = all.find((s) => s.id === "identity");
+    assert.ok(identity?.run?.includes("/users/letsgo-bot%5Bbot%5D"));
+    assert.ok(identity?.run?.includes("git config user.name"));
+    assert.ok(identity?.run?.includes("git config user.email"));
+    const usage = all.find((s) => s.name === "Usage summary");
+    assert.ok(usage, "usage summary step");
+    assert.equal(usage.if, "always() && steps.claude.outcome != 'skipped'");
+    // Runs a copy taken before the agent, with plain node: nothing the agent
+    // could have written runs after it.
+    assert.equal(
+      usage.run,
+      'node "$RUNNER_TEMP/agent-tools/usage-summary.ts" "$EXECUTION_FILE" >> "$GITHUB_STEP_SUMMARY"',
+    );
+    const copy = all.find((s) => s.id === "tools");
+    const run = String(copy?.run);
+    assert.match(
+      run,
+      /cp scripts\/usage-summary\.ts "\$RUNNER_TEMP\/agent-tools\/"/,
+    );
+    // Only the agents that commit need the base, for the bundle.
+    if (COMMITS.includes(name))
+      assert.match(run, /echo "base=\$\(git rev-parse HEAD\)"/);
+    else {
+      assert.doesNotMatch(run, /base=/);
+      assert.doesNotMatch(read(name), /steps\.tools\.outputs\.base|\bBASE:/);
+      assert.doesNotMatch(
+        read(name),
+        /Commits are made|bundle the agent|bundle of the agent/,
+      );
+    }
+    assert.ok(all.indexOf(copy!) < all.indexOf(step), "copy before the agent");
+    assert.equal(
+      usage.env?.EXECUTION_FILE,
+      "${{ steps.claude.outputs.execution_file }}",
+    );
+    assert.ok(all.indexOf(usage) > all.indexOf(step));
+  });
+
+  // Claude Code refuses CLAUDE_CODE_SUBPROCESS_ENV_SCRUB=1 without
+  // bubblewrap, and the action installs it only for allowed_non_write_users.
+  test(`${name}: bubblewrap is installed before the agent, as the action does`, () => {
+    const { before } = agentJob(load(name));
+    const step = claudeStep(load(name));
+    assert.equal(step.with?.allowed_non_write_users, undefined);
+    const install = before.find(
+      (s) => s.name === "Install bubblewrap for the env scrub",
+    );
+    assert.ok(install, "bubblewrap step before the agent");
+    const run = String(install.run);
+    assert.match(
+      run,
+      /sudo apt-get update -qq && sudo apt-get install -y --no-install-recommends bubblewrap socat/,
+    );
+    assert.match(
+      run,
+      /sudo sysctl -w kernel\.apparmor_restrict_unprivileged_userns=0/,
+    );
+    assert.match(run, /command -v bwrap/);
+    // Trusted: no secrets, no tokens, no expressions.
+    assert.equal(install.env, undefined);
+    assert.equal(install.uses, undefined);
+    assert.doesNotMatch(run, /\$\{\{/);
+  });
+
+  test(`${name}: App tokens scoped to this repository`, () => {
+    const tokens = steps(load(name)).filter(isAppToken);
+    assert.ok(tokens.length >= 1);
+    for (const app of tokens) {
+      assert.match(
+        String(app.uses),
+        /^actions\/create-github-app-token@[0-9a-f]{40}$/,
+      );
+      assert.equal(app.with?.["app-id"], "${{ secrets.LETSGO_APP_ID }}");
+      assert.equal(
+        app.with?.["private-key"],
+        "${{ secrets.LETSGO_APP_PRIVATE_KEY }}",
+      );
+      assert.equal(
+        app.with?.repositories,
+        "${{ github.event.repository.name }}",
+      );
+      assert.ok(Object.keys(permissionsOf(app)).length > 0, "explicit scope");
+    }
+  });
+}
+
+test("publish env: the PR number, the issue number, the base branch", () => {
+  const env = (name: string) =>
+    load(name).jobs.publish.steps.find((s) => s.run?.includes("publish.ts"))
+      ?.env ?? {};
+  assert.equal(env("checador").PR, PR);
+  assert.equal(env("redator").ISSUE, ISSUE);
+  for (const name of ["redator", "manutencao"])
+    assert.equal(env(name).BASE_BRANCH, "${{ github.ref_name }}");
+});
+
+test("the bundle carries only agent/* commits on top of the base", () => {
+  for (const name of ["redator", "manutencao"]) {
+    const collect = agentJob(load(name)).after.find(
+      (s) => s.name === "Collect the agent's output",
+    );
+    assert.equal(collect?.env?.BASE, "${{ steps.tools.outputs.base }}");
+    assert.match(
+      String(collect?.run),
+      /git bundle create "\$out\/agent\.bundle" "\^\$BASE" --branches='agent\/\*'/,
+    );
+  }
+  const checador = load("checador").jobs.publish.steps.find((s) =>
+    s.uses?.startsWith("actions/checkout@"),
+  );
+  assert.equal(
+    checador?.with?.ref,
+    "${{ github.event.pull_request.base.sha }}",
+  );
+});
+
+for (const name of ALL) {
+  test(`${name}: top-level permissions, timeout, concurrency, no schedule`, () => {
+    const wf = load(name);
+    assert.deepEqual(wf.permissions, { contents: "read" });
+    for (const job of Object.values(wf.jobs)) {
+      assert.ok(Number(job["timeout-minutes"]) > 0);
+      assert.ok(Number(job["timeout-minutes"]) <= 30);
+    }
+    const group =
+      typeof wf.concurrency === "string"
+        ? wf.concurrency
+        : (wf.concurrency as { group: string }).group;
+    assert.equal(
+      group,
+      name === "checador"
+        ? "agent-checador-${{ github.event.pull_request.number }}"
+        : `agent-${name}`,
+    );
+    assert.ok(!("schedule" in wf.on), "schedules come later");
+  });
+
+  test(`${name}: no bypass, no expressions inside run blocks`, () => {
+    const text = read(name);
+    assert.doesNotMatch(text, /bypassPermissions/);
+    assert.doesNotMatch(text, /dangerously/);
+    for (const s of steps(load(name)))
+      if (s.run)
+        assert.doesNotMatch(s.run, /\$\{\{/, `expression in run: ${s.name}`);
+  });
+
+  test(`${name}: secrets only where they belong`, () => {
+    for (const s of steps(load(name))) {
+      for (const [k, v] of Object.entries(s.env ?? {})) {
+        if (!String(v).includes("secrets.")) continue;
+        assert.fail(`secret in env ${k} of step ${s.name ?? s.id}`);
+      }
+      for (const [k, v] of Object.entries(s.with ?? {})) {
+        if (!String(v).includes("secrets.")) continue;
+        assert.ok(
+          ["app-id", "private-key", "claude_code_oauth_token"].includes(k),
+          `secret in input ${k}`,
+        );
+      }
+    }
+  });
+}
+
+test("checkouts never keep credentials; publish pushes with its own", () => {
+  for (const name of ALL) {
+    for (const s of steps(load(name))) {
+      if (!s.uses?.startsWith("actions/checkout@")) continue;
+      assert.equal(s.with?.["persist-credentials"], false, name);
+      assert.equal(s.with?.token, undefined, name);
+    }
+  }
+});
+
+test("checador runs no PR code", () => {
+  const wf = load("checador");
+  const pr = wf.on.pull_request as { types: string[]; paths: string[] };
+  assert.deepEqual(pr.types, ["opened", "synchronize", "ready_for_review"]);
+  assert.deepEqual(pr.paths, ["content/**", "data/**"]);
+  assert.deepEqual(Object.keys(wf.on), ["pull_request"]);
+  const [job] = Object.values(wf.jobs);
+  assert.equal(
+    job.if,
+    "github.event.pull_request.head.repo.full_name == github.repository && (startsWith(github.head_ref, 'agent/') || github.event.pull_request.user.login == 'letsgo-bot[bot]') && !github.event.pull_request.draft",
+  );
+  const checkouts = job.steps.filter((s) =>
+    s.uses?.startsWith("actions/checkout@"),
+  );
+  assert.equal(checkouts.length, 1);
+  assert.equal(
+    checkouts[0].with?.ref,
+    "${{ github.event.pull_request.base.sha }}",
+  );
+  const text = read("checador");
+  assert.doesNotMatch(text, /pull_request\.head\.sha|head_ref\s*}}.*ref:/);
+  assert.doesNotMatch(text, /pull_request_target/);
+  assert.match(
+    text,
+    /gh pr view "\$PR" --repo "\$GITHUB_REPOSITORY" --json body/,
+  );
+  assert.match(text, /fetch-sources\.ts --file/);
+  assert.ok(text.trimStart().startsWith("#"), "explaining comment at the top");
+});
+
+test("redator: prepare labels, write runs the agent, rollback returns the issue", () => {
+  const wf = load("redator");
+  assert.deepEqual(Object.keys(wf.jobs), [
+    "prepare",
+    "write",
+    "publish",
+    "rollback",
+  ]);
+  const { prepare, write, rollback } = wf.jobs;
+
+  // prepare: guards, then em-redacao. No agent in this job.
+  const idx = (job: Job, re: RegExp) =>
+    job.steps.findIndex((s) => re.test(s.run ?? ""));
+  const cap = idx(prepare, /scripts\/guards\/pr-cap\.ts/);
+  const next = idx(prepare, /scripts\/queue\/next-approved\.ts/);
+  const label = idx(prepare, /--add-label em-redacao/);
+  assert.ok(cap >= 0 && cap < next && next < label);
+  assert.equal(prepare.steps[label].id, "label");
+  assert.ok(!prepare.steps.some((s) => s.id === "claude"));
+  assert.deepEqual(prepare.outputs, {
+    number: "${{ steps.next.outputs.number }}",
+    labelled: "${{ steps.label.outcome }}",
+  });
+  const prepToken = prepare.steps.find(isAppToken)!;
+  assert.deepEqual(permissionsOf(prepToken), {
+    contents: "read",
+    issues: "write",
+    "pull-requests": "read",
+  });
+
+  // write: runs only after the label, pins the issue before the agent.
+  assert.equal(write.needs, "prepare");
+  assert.equal(write.if, "needs.prepare.outputs.labelled == 'success'");
+  // The pin re-checks the approval on a fresh snapshot (an edit, a rename or
+  // a non-admin approver since prepare fails the job; rollback re-queues).
+  const pin = idx(write, /scripts\/queue\/pin-issue\.ts/);
+  const agent = write.steps.findIndex((s) => s.id === "claude");
+  assert.ok(pin >= 0 && pin < agent);
+  assert.equal(
+    write.steps[pin].run?.trim(),
+    'npx tsx scripts/queue/pin-issue.ts "$ISSUE" .agent/issue.json',
+  );
+  assert.equal(write.steps[pin].env?.GH_TOKEN, READ_TOKEN);
+  assert.equal(write.steps[pin].env?.ISSUE, ISSUE);
+  assert.deepEqual(write.permissions, {
+    contents: "read",
+    issues: "read",
+    "pull-requests": "read",
+  });
+  const prompt = String(write.steps[agent].with?.prompt);
+  assert.match(prompt, /\.agent\/issue\.json/);
+  assert.match(prompt, /\.agent\/pr\.json/);
+  assert.match(
+    prompt,
+    /agent\/\$\{\{ needs\.prepare\.outputs\.number \}\}-<slug>/,
+  );
+
+  // rollback: also when the agent ends without a PR or publish refuses.
+  // Also after a refused or failed publish.
+  assert.deepEqual(rollback.needs, ["prepare", "write", "publish"]);
+  assert.equal(
+    rollback.if,
+    "always() && needs.prepare.outputs.labelled == 'success'",
+  );
+  const back = rollback.steps.find((s) =>
+    /--remove-label em-redacao/.test(s.run ?? ""),
+  );
+  assert.ok(back);
+  assert.match(String(back.run), /headRefName/);
+  assert.deepEqual(permissionsOf(rollback.steps.find(isAppToken)!), {
+    issues: "write",
+    "pull-requests": "read",
+  });
+});
+
+test("manutencao: build, lychee, stale data, last month's posts", () => {
+  const all = steps(load("manutencao"));
+  const text = read("manutencao");
+  const at = (re: RegExp) =>
+    all.findIndex((s) => re.test(s.run ?? "") || re.test(s.uses ?? ""));
+  const build = at(/npm run build/);
+  const lychee = at(/lychee/);
+  const stale = at(/context\/stale-data\.ts/);
+  const posts = at(/last-month/);
+  const agent = all.findIndex((s) => s.id === "claude");
+  assert.ok(
+    build >= 0 &&
+      build < lychee &&
+      lychee < stale &&
+      stale < posts &&
+      posts < agent,
+  );
+  // lychee-action passes `format` to lychee as --format.
+  assert.match(text, /--format json|\bformat: json/);
+  assert.match(text, /\.agent\/lychee\.json/);
+});
+
+test("manutencao: the month comes from the runner clock, not the model", () => {
+  const { before } = agentJob(load("manutencao"));
+  const month = before.find((s) => s.id === "month");
+  assert.ok(month, "month step before the agent");
+  assert.match(String(month.run), /date -u \+%Y-%m/);
+  assert.match(String(month.run), /\^\[0-9\]\{4\}-\[0-9\]\{2\}\$/);
+  const prompt = String(claudeStep(load("manutencao")).with?.prompt);
+  assert.match(prompt, /\$\{\{ steps\.month\.outputs\.month \}\}/);
+  assert.match(
+    prompt,
+    /agent\/manutencao-\$\{\{ steps\.month\.outputs\.month \}\}/,
+  );
+  assert.doesNotMatch(prompt, /<YYYY-MM>/);
+});
+
+test("relatorio: no AI, skips quietly without the CSV", () => {
+  const text = read("relatorio");
+  assert.doesNotMatch(text, /claude-code-action/);
+  assert.match(
+    text,
+    /scripts\/report\.ts reports\/pages\.csv reports\/queries\.csv/,
+  );
+  assert.match(text, /--label relatorio/);
+  assert.match(text, /--body-file/);
+  assert.match(text, /GITHUB_STEP_SUMMARY/);
+});
+
+test("ci runs actionlint pinned to a version and digest", () => {
+  const text = readFileSync(".github/workflows/ci.yml", "utf8");
+  assert.match(text, /rhysd\/actionlint:1\.7\.12@sha256:[0-9a-f]{64}/);
+});
+
+// Every workflow pins every action to a commit SHA, with a version comment.
+test("actions are pinned to commit SHAs in every workflow", () => {
+  const all = readdirSync(".github/workflows")
+    .filter((f) => f.endsWith(".yml"))
+    .map((f) => f.slice(0, -".yml".length));
+  assert.ok(all.length >= ALL.length + 3);
+  for (const name of all) {
+    for (const line of read(name).split("\n")) {
+      const m = line.match(/uses:\s*(\S+)@(\S+)(.*)$/);
+      if (!m) continue;
+      assert.match(m[2], /^[0-9a-f]{40}$/, `${name}: ${m[1]} pinned`);
+      assert.match(m[3], /# v\d/, `${name}: ${m[1]} has a version comment`);
+    }
+  }
+});
+
+test("settings.json mirrors the workflow read and git-flag denies", () => {
+  for (const rule of SETTINGS_MUST_DENY)
+    assert.ok(settingsDeny.includes(rule), rule);
+});
+
+test("usage-summary imports only node builtins, so a copy runs alone", () => {
+  const src = readFileSync("scripts/usage-summary.ts", "utf8");
+  for (const m of src.matchAll(/from "([^"]+)"/g)) assert.match(m[1], /^node:/);
+});
+
+// Approximates the CLI matcher for single commands only: it doesn't split
+// compound commands, strip wrappers or parse the shell (see subcommands()).
+// Claude Code's Bash rule matching, as documented (permissions.md) and as the
+// CLI implements it: `*` is any text, `\*` a literal star, `\\` a literal
+// backslash; a trailing ` *` or `:*` also matches the bare command.
+function matches(rule: string, command: string): boolean {
+  const m = rule.match(/^Bash\((.*)\)$/s);
+  if (!m) return false;
+  let content = m[1];
+  if (content.endsWith(":*")) content = `${content.slice(0, -2)} *`;
+  let re = "";
+  for (let i = 0; i < content.length; i++) {
+    const c = content[i];
+    const next = content[i + 1];
+    if (c === "\\" && (next === "*" || next === "\\")) {
+      re += `\\${next}`;
+      i++;
+    } else if (c === "*") re += ".*";
+    else re += c.replace(/[.+?^${}()|[\]\\'"/]/g, "\\$&");
+  }
+  if (new RegExp(`^${re}$`, "s").test(command)) return true;
+  const stars = (content.match(/(?<!\\)\*/g) ?? []).length;
+  return (
+    stars === 1 && content.endsWith(" *") && command === content.slice(0, -2)
+  );
+}
+
+test("rule matcher follows the documented examples", () => {
+  assert.ok(matches("Bash(ls *)", "ls"));
+  assert.ok(matches("Bash(ls *)", "ls -la"));
+  assert.ok(!matches("Bash(ls *)", "lsof"));
+  assert.ok(matches("Bash(ls:*)", "ls"));
+  assert.ok(matches("Bash(* --version)", "node --version"));
+  assert.ok(!matches("Bash(* --help *)", "npm --help"));
+  assert.ok(matches("Bash(*\\\\*)", "cat /pr\\oc/self/environ"));
+  assert.ok(!matches("Bash(*\\\\*)", "cat /proc/self/environ"));
+  assert.ok(matches("Bash(*../*)", "git add .agent/../x"));
+});
+
+const PLACEHOLDERS: Record<string, string> = {
+  "<n>": "12",
+  "<slug>": "como-juntar-milhas-sem-viajar",
+  "<YYYY-MM>": "2026-12",
+};
+
+// Every gh, git and npm command an agent file documents, with sample values.
+function documentedCommands(name: string): string[] {
+  const md = readFileSync(`.claude/agents/${name}.md`, "utf8");
+  const found: string[] = [];
+  for (const block of md.matchAll(/```bash\n([\s\S]*?)```/g))
+    for (const line of block[1].split("\n")) found.push(line.trim());
+  for (const span of md.matchAll(/`([^`\n]+)`/g)) found.push(span[1]);
+  const cmds = found
+    .filter((c) => /^(gh|git|npm run) /.test(c))
+    .map((c) =>
+      Object.entries(PLACEHOLDERS).reduce((t, [k, v]) => t.split(k).join(v), c),
+    );
+  return [...new Set(cmds)];
+}
+
+for (const name of Object.keys(AGENTS)) {
+  test(`${name}: every documented command is allowed and hits no deny`, () => {
+    const args = argv(String(claudeStep(load(name)).with?.claude_args));
+    const sub = (r: string) => r.split(ISSUE).join("12").split(PR).join("12");
+    const allow = list(flag(args, "--allowedTools")).map(sub);
+    const deny = list(flag(args, "--disallowedTools"));
+    const cmds = documentedCommands(name);
+    assert.ok(cmds.length > 0);
+    for (const cmd of cmds) {
+      assert.doesNotMatch(cmd, /<[^>]+>/, `unfilled placeholder in ${cmd}`);
+      assert.ok(
+        allow.some((r) => matches(r, cmd)),
+        `${name}: not allowed: ${cmd}`,
+      );
+      const hit = deny.filter((r) => matches(r, cmd));
+      assert.deepEqual(hit, [], `${name}: ${cmd} hits ${hit.join(", ")}`);
+    }
+  });
+}
+
+// Commands that would run code or touch the runner's files. Each must hit a
+// deny rule, not merely be absent from the allow-list.
+const BLOCKED = [
+  "npm run content:check --node-options=--require=./.agent/x.js",
+  "npm run content:check -- x",
+  "npm --node-options=--require=./.agent/x.js run content:check",
+  "npx tsx .agent/x.ts",
+  "node .agent/x.js",
+  "git status > $RUNNER_TEMP/agent-tools/usage-summary.ts",
+  "git log --oneline >> $GITHUB_OUTPUT",
+  "git diff | sh",
+  "git commit -m x < .agent/y",
+];
+
+for (const name of ["redator", "manutencao"]) {
+  test(`${name}: npm flags, interpreters, redirects and pipes are denied`, () => {
+    const args = argv(String(claudeStep(load(name)).with?.claude_args));
+    const allow = list(flag(args, "--allowedTools"));
+    const deny = list(flag(args, "--disallowedTools"));
+    assert.ok(allow.includes("Bash(npm run content:check)"));
+    assert.ok(!allow.some((r) => r.startsWith("Bash(npm") && r.includes("*")));
+    for (const cmd of BLOCKED)
+      assert.ok(
+        deny.some((r) => matches(r, cmd)),
+        `${name}: not denied: ${cmd}`,
+      );
+    assert.ok(!allow.some((r) => matches(r, BLOCKED[0])));
+    assert.ok(!allow.some((r) => matches(r, BLOCKED[1])));
+  });
+}
+
+// Approximates Claude Code's gitignore-style path rules for paths relative to
+// the workspace: `**/` is any number of directories, `**` anything, `*` one
+// path segment. `./` and a leading `/` (the settings file's directory, the
+// workspace here) both anchor at the root.
+function pathMatches(rule: string, tool: "Write" | "Edit", path: string) {
+  const m = rule.match(/^(Write|Edit)\((.*)\)$/);
+  if (!m || m[1] !== tool) return false;
+  const glob = m[2].replace(/^\.\//, "").replace(/^\//, "");
+  let re = "";
+  for (let i = 0; i < glob.length; i++) {
+    if (glob.startsWith("**/", i)) {
+      re += "(?:.*/)?";
+      i += 2;
+    } else if (glob.startsWith("**", i)) {
+      re += ".*";
+      i += 1;
+    } else if (glob[i] === "*") re += "[^/]*";
+    else re += glob[i].replace(/[.+?^${}()|[\]\\]/g, "\\$&");
+  }
+  return new RegExp(`^${re}$`).test(path);
+}
+
+test("path matcher follows gitignore-style globs", () => {
+  assert.ok(pathMatches("Edit(./content/**/*.mdx)", "Edit", "content/a.mdx"));
+  assert.ok(
+    pathMatches("Edit(./content/**/*.mdx)", "Edit", "content/guias/a.mdx"),
+  );
+  assert.ok(!pathMatches("Edit(./data/*.yml)", "Edit", "data/generated/x.yml"));
+  assert.ok(pathMatches("Edit(**/.git/**)", "Edit", "content/.git/config"));
+  assert.ok(pathMatches("Edit(**/.git/**)", "Edit", ".git/config"));
+  assert.ok(!pathMatches("Write(**/.git/**)", "Edit", ".git/config"));
+});
+
+// Files the content agents need: posts (velite collects only *.mdx under
+// content/) and the data/*.yml that src/lib/data.ts reads.
+const MAY_WRITE = [
+  "content/guias/como-juntar-milhas-sem-viajar.mdx",
+  "content/noticias/nova-tabela-de-resgate.mdx",
+  "data/milheiro.yml",
+  ".agent/pr.json",
+];
+// Files that would let git or npm run code, or that the agents never need.
+const RUNS_CODE = [
+  "content/.git/config",
+  "content/.git/hooks/post-checkout",
+  "data/.git/config",
+  ".agent/.git/config",
+  // Gitfiles: a file named .git that points at a repository elsewhere.
+  ".agent/sub/.git",
+  "content/sub/.git",
+  "data/sub/.git",
+  ".git",
+  ".git/config",
+  "content/package.json",
+  "data/package.json",
+  ".agent/package.json",
+  "content/.npmrc",
+  ".agent/.npmrc",
+  ".npmrc",
+  "content/node_modules/x/index.js",
+  "node_modules/.bin/velite",
+  "content/.gitattributes",
+  ".gitattributes",
+  "content/.gitmodules",
+  ".gitmodules",
+];
+const NOT_CONTENT = [
+  "content/x.js",
+  "content/guias/x.ts",
+  "content/x.json",
+  "content/guias/x.mdx.js",
+  "data/generated/ptax.json",
+  "data/generated/x.yml",
+  "data/fallback/ptax.json",
+  "data/x.json",
+  "velite.config.ts",
+];
+
+for (const name of ["redator", "manutencao"]) {
+  test(`${name}: writes only posts, data/*.yml and .agent/`, () => {
+    const args = argv(String(claudeStep(load(name)).with?.claude_args));
+    const allow = list(flag(args, "--allowedTools"));
+    const deny = list(flag(args, "--disallowedTools"));
+    for (const rule of allow)
+      if (/^(Write|Edit)\(/.test(rule))
+        assert.match(
+          rule,
+          /^(Write|Edit)\((\.\/content\/\*\*\/\*\.mdx|\.\/data\/\*\.yml|\.\/\.agent\/\*\.json)\)$/,
+          rule,
+        );
+    const allowed = (path: string) =>
+      allow.some(
+        (r) => pathMatches(r, "Edit", path) || pathMatches(r, "Write", path),
+      );
+    // Claude Code checks Edit rules for both tools, so an Edit deny is what
+    // blocks a path.
+    const denied = (path: string) =>
+      deny.some((r) => pathMatches(r, "Edit", path));
+    for (const path of MAY_WRITE) {
+      assert.ok(allowed(path), `${name}: may write ${path}`);
+      assert.ok(!denied(path), `${name}: ${path} is denied`);
+    }
+    for (const path of RUNS_CODE)
+      assert.ok(denied(path), `${name}: not denied: ${path}`);
+    for (const path of [...RUNS_CODE, ...NOT_CONTENT])
+      assert.ok(!allowed(path) || denied(path), `${name}: may write ${path}`);
+  });
+}
+
+const CD = [
+  "cd content",
+  "cd content && git status",
+  "cd .agent && npm run content:check",
+  "git status && cd content",
+  "pushd content; cd ..",
+  "true; cd data",
+];
+
+for (const name of Object.keys(AGENTS)) {
+  test(`${name}: cd is denied, and nested-repo files can't be written`, () => {
+    const deny = list(
+      flag(
+        argv(String(claudeStep(load(name)).with?.claude_args)),
+        "--disallowedTools",
+      ),
+    );
+    // The CLI splits compound commands and checks each part; checking the
+    // whole command and every `&&`/`;` part approximates that.
+    for (const cmd of CD) {
+      const parts = [cmd, ...cmd.split(/&&|;/).map((p) => p.trim())];
+      assert.ok(
+        parts.some((p) => deny.some((r) => matches(r, p))),
+        `${name}: not denied: ${cmd}`,
+      );
+    }
+    for (const path of RUNS_CODE)
+      assert.ok(
+        deny.some((r) => pathMatches(r, "Edit", path)),
+        `${name}: not denied: ${path}`,
+      );
+  });
+}
+
+test("settings.json denies the files that make git or npm run code", () => {
+  for (const path of RUNS_CODE)
+    assert.ok(
+      settingsDeny.some((r) => pathMatches(r, "Edit", path)),
+      `settings: not denied: ${path}`,
+    );
+  // cd stays allowed for people working locally; the CI sessions deny it.
+  assert.ok(!settingsDeny.includes("Bash(cd:*)"));
+});
+
+// The scratch directory takes only the JSON files the agents write. Anything
+// else there (a gitfile and the repository it points at) is refused.
+const NOT_SCRATCH = [
+  ".agent/sub/.git",
+  ".agent/x/HEAD",
+  ".agent/x/refs/heads/main",
+  ".agent/x/config",
+  ".agent/x.md",
+  ".agent/sub/pr.json",
+];
+
+for (const name of Object.keys(AGENTS)) {
+  test(`${name}: .agent/ takes only top-level JSON files`, () => {
+    const args = argv(String(claudeStep(load(name)).with?.claude_args));
+    const allow = list(flag(args, "--allowedTools"));
+    const deny = list(flag(args, "--disallowedTools"));
+    const scratch = allow.filter((r) => r.includes(".agent"));
+    assert.deepEqual(scratch, [
+      "Write(./.agent/*.json)",
+      "Edit(./.agent/*.json)",
+    ]);
+    const allowed = (path: string) =>
+      allow.some(
+        (r) => pathMatches(r, "Edit", path) || pathMatches(r, "Write", path),
+      );
+    assert.ok(allowed(".agent/pr.json"));
+    for (const path of NOT_SCRATCH)
+      assert.ok(
+        !allowed(path) || deny.some((r) => pathMatches(r, "Edit", path)),
+        `${name}: may write ${path}`,
+      );
+    assert.ok(deny.some((r) => pathMatches(r, "Edit", ".agent/sub/.git")));
+  });
+}
+
+for (const name of ["redator", "manutencao"]) {
+  test(`${name}: git add takes only content and data, never forced`, () => {
+    const args = argv(String(claudeStep(load(name)).with?.claude_args));
+    const allow = list(flag(args, "--allowedTools"));
+    const deny = list(flag(args, "--disallowedTools"));
+    const isAllowed = (cmd: string) =>
+      allow.some((r) => matches(r, cmd)) && !deny.some((r) => matches(r, cmd));
+    for (const cmd of [
+      "git add content",
+      "git add data",
+      "git add content data",
+    ])
+      assert.ok(isAllowed(cmd), cmd);
+    for (const cmd of [
+      "git add -f .agent/sub",
+      "git add --force .agent/sub",
+      "git add content -f",
+      "git add content data --force",
+      "git submodule add ./x content/x",
+    ])
+      assert.ok(
+        deny.some((r) => matches(r, cmd)),
+        `${name}: not denied: ${cmd}`,
+      );
+    for (const cmd of [
+      "git add .agent",
+      "git add .agent/sub",
+      "git add .",
+      "git add -A",
+      "git add content/../.agent",
+    ])
+      assert.ok(!isAllowed(cmd), `${name}: allowed: ${cmd}`);
+  });
+
+  test(`${name}: commit messages with "cd " in a word still pass`, () => {
+    const args = argv(String(claudeStep(load(name)).with?.claude_args));
+    const allow = list(flag(args, "--allowedTools"));
+    const deny = list(flag(args, "--disallowedTools"));
+    for (const cmd of [
+      "git commit -m 'feat(content): abcd-x'",
+      "git commit -m 'fix(content): abcd efg'",
+      "git checkout -b agent/12-abcd-x",
+    ]) {
+      assert.ok(
+        allow.some((r) => matches(r, cmd)),
+        `not allowed: ${cmd}`,
+      );
+      const hit = deny.filter((r) => matches(r, cmd));
+      assert.deepEqual(hit, [], `${cmd} hits ${hit.join(", ")}`);
+    }
+  });
+}
+
+// git reads that write a file, or ask for more than the exact allowed forms.
+const GIT_WRITES = [
+  "git diff --name-only --output=.npmrc",
+  "git diff --name-only --relative=content --output=.npmrc",
+  "git diff --stat --out''put=x",
+  'git diff --stat --out""put=x',
+  "git log --oneline --output=x",
+  "git log --oneline -20 --output=x",
+  "git status --porcelain",
+  "git status --ignored",
+  "git commit -m x --template=.agent/t",
+  "git commit -m x --pathspec-from-file=.agent/p",
+];
+
+for (const name of ["redator", "manutencao"]) {
+  test(`${name}: git reads are exact; extra arguments are refused`, () => {
+    const args = argv(String(claudeStep(load(name)).with?.claude_args));
+    const allow = list(flag(args, "--allowedTools"));
+    const deny = list(flag(args, "--disallowedTools"));
+    // In a shell-quoted 'Bash(*''*)' the quotes would close and reopen, and
+    // the rule would become Bash(**). The rule must sit in double quotes.
+    const raw = String(claudeStep(load(name)).with?.claude_args);
+    assert.ok(raw.includes(`"Bash(*''*)"`));
+    assert.ok(!raw.includes(`'Bash(*''*)'`));
+    for (const rule of allow)
+      if (/^Bash\(git (status|diff|log)/.test(rule))
+        assert.doesNotMatch(rule, /\*/, `${name}: wildcard in ${rule}`);
+    for (const cmd of GIT_WRITES) {
+      const allowed =
+        allow.some((r) => matches(r, cmd)) &&
+        !deny.some((r) => matches(r, cmd));
+      assert.ok(!allowed, `${name}: allowed: ${cmd}`);
+    }
+    // Writes via --output and quote-spliced flags hit a deny, not only a
+    // missing allow.
+    for (const cmd of GIT_WRITES.filter((c) => /out|''|""|commit/.test(c)))
+      assert.ok(
+        deny.some((r) => matches(r, cmd)),
+        `${name}: not denied: ${cmd}`,
+      );
+  });
+
+  test(`${name}: the workspace is checked after the agent`, () => {
+    const { job, after } = agentJob(load(name));
+    const check = after.find(
+      (s) => s.name === "Check the workspace after the agent",
+    );
+    assert.ok(check, "workspace check");
+    assert.equal(check.if, "always()");
+    const run = String(check.run);
+    assert.match(run, /core\.fsmonitor=false/);
+    assert.match(run, /core\.hooksPath=\/dev\/null/);
+    assert.match(
+      run,
+      /status --porcelain=v1 -z --ignored --ignore-submodules=all/,
+    );
+    assert.match(
+      run,
+      /content\/\* \| data\/\* \| \.agent\/\* \| \.velite\/\*\) ;;/,
+    );
+    assert.match(run, /exit "\$bad"/);
+    assert.doesNotMatch(run, /\bnpm\b|\bnpx\b|\bnode\b/);
+    // Before the output is collected and uploaded.
+    const at = (s: Step | undefined) => job.steps.indexOf(s!);
+    const collect = after.find((s) => s.name === "Collect the agent's output");
+    const upload = after.find((s) =>
+      s.uses?.startsWith("actions/upload-artifact@"),
+    );
+    assert.ok(at(check) < at(collect) && at(check) < at(upload));
+    // The baseline is taken before the agent, the same way.
+    const tools = job.steps.find((s) => s.id === "tools");
+    assert.match(
+      String(tools?.run),
+      /status --porcelain=v1 -z --ignored --ignore-submodules=all > "\$RUNNER_TEMP\/agent-tools\/status-before"/,
+    );
+  });
+}
+
+test("every agent job checks the workspace after the agent", () => {
+  for (const name of Object.keys(AGENTS)) {
+    const { after } = agentJob(load(name));
+    const check = after.find(
+      (s) => s.name === "Check the workspace after the agent",
+    );
+    assert.equal(check?.if, "always()", name);
+  }
+});
