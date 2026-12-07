@@ -1,11 +1,14 @@
 # Redator: writes one article for the oldest admin-approved pitch and opens
-# one PR from agent/<n>-<slug>. Four jobs:
+# one PR from agent/<n>-<slug>. Five jobs:
 # - prepare: guards (daily PR cap, queue) and the em-redacao label. It holds
 #   an issues-write token but runs no agent.
 # - write: re-checks the approval and pins the issue text to
 #   .agent/issue.json, runs the agent with a read-only token (it commits
 #   locally and writes .agent/pr.json), and uploads that file with a bundle
 #   of its commits.
+# - cover: on a fresh runner, turns the cover prompt in .agent/pr.json into an
+#   image with the free Cloudflare model. The only job with the Cloudflare
+#   keys; no GitHub token.
 # - publish: on a fresh runner, checks the bundle and the commits, pushes and
 #   opens the PR.
 # - rollback: puts the issue back in the queue when no PR came out of it.
@@ -402,11 +405,75 @@ jobs:
           # A re-run of the job replaces the artifact instead of failing.
           overwrite: true
 
-  # A fresh runner: a trusted checkout of the base, the agent's output as
-  # untrusted data in $RUNNER_TEMP, and the only write token of the run.
-  publish:
+  # The post's cover image, on a fresh runner: a trusted checkout of main (code
+  # always comes from main, as in promocoes.yml and data.yml), the agent's
+  # pr.json as untrusted data in $RUNNER_TEMP, and the only copy of the
+  # Cloudflare keys, in one step. No GitHub token (permissions: {}), no App
+  # key. The prompt is validated and passed to generate.py as one argument,
+  # never through a shell, with the free model fixed. A cover is optional:
+  # no cover, a refused prompt or a failed generation uploads nothing, and
+  # publish runs whether this job made a cover or failed.
+  cover:
     needs: [prepare, write]
     if: needs.write.result == 'success'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions: {}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: main
+          persist-credentials: false
+
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - run: npm ci
+
+      # The runner's python3, in a venv (Ubuntu's system Python refuses pip
+      # installs). Every package pinned with its wheel's hash.
+      - name: Install the image generator's dependencies
+        run: |
+          set -euo pipefail
+          python3 -m venv "$RUNNER_TEMP/venv"
+          "$RUNNER_TEMP/venv/bin/python" -m pip install --require-hashes -r scripts/images/requirements.txt
+          echo "$RUNNER_TEMP/venv/bin" >> "$GITHUB_PATH"
+
+      - name: Download the agent's output
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: agent-output
+          path: ${{ runner.temp }}/agent-output
+
+      # The only step with the Cloudflare keys. Paid models stay refused: the
+      # generator's paid switch is never set. The usage log stays out of the
+      # workspace.
+      - name: Generate the cover
+        env:
+          CF_ACCOUNT_ID: ${{ secrets.CF_ACCOUNT_ID }}
+          CF_API_TOKEN: ${{ secrets.CF_API_TOKEN }}
+          IMAGE_USAGE_LOG: ${{ runner.temp }}/image-usage.csv
+        run: node scripts/images/cover.ts "$RUNNER_TEMP/agent-output/pr.json" "$RUNNER_TEMP/cover/cover.jpg"
+
+      - name: Upload the cover
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: cover-image
+          path: ${{ runner.temp }}/cover
+          retention-days: 1
+          # No cover is a normal outcome: the post goes out without one.
+          if-no-files-found: ignore
+          # A re-run of the job replaces the artifact instead of failing.
+          overwrite: true
+
+  # A fresh runner: a trusted checkout of the base, the agent's output as
+  # untrusted data in $RUNNER_TEMP, and the only write token of the run.
+  # Waits for the cover job and runs whether it made a cover or failed; it is
+  # skipped only when write did not succeed (cover is skipped then too).
+  publish:
+    needs: [prepare, write, cover]
+    if: always() && needs.write.result == 'success' && (needs.cover.result == 'success' || needs.cover.result == 'failure')
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:

@@ -315,6 +315,16 @@ const ALLOWED_BASH =
 const GH_WRITE =
   /gh (issue|pr) (create|edit|comment|review|close|merge|reopen|delete|ready)|gh (api|label|release|repo|workflow|secret)|git push/;
 
+// redator's publish waits for the cover job and runs whether it made a cover
+// or failed; it is skipped or cancelled only when write did not succeed.
+const REDATOR_PUBLISH_IF =
+  "always() && needs.write.result == 'success' && (needs.cover.result == 'success' || needs.cover.result == 'failure')";
+// The Cloudflare keys, and the only place they may appear.
+const CF_ENV: Record<string, string> = {
+  CF_ACCOUNT_ID: "${{ secrets.CF_ACCOUNT_ID }}",
+  CF_API_TOKEN: "${{ secrets.CF_API_TOKEN }}",
+};
+
 const ALL = [
   "pauteiro",
   "redator",
@@ -426,7 +436,11 @@ for (const [name, spec] of Object.entries(AGENTS)) {
       publish.if,
       name === "promocoes"
         ? "needs.collect.result == 'success' && github.ref == 'refs/heads/main'"
-        : `needs.${agentKey}.result == 'success'`,
+        : // redator also waits for its cover job, which may fail (checked
+          // in the cover tests below).
+          name === "redator"
+          ? REDATOR_PUBLISH_IF
+          : `needs.${agentKey}.result == 'success'`,
     );
     assert.ok(!publish.steps.some((s) => s.id === "claude"));
     const checkout = publish.steps.find((s) =>
@@ -643,11 +657,18 @@ for (const name of ALL) {
   });
 
   test(`${name}: secrets only where they belong`, () => {
-    for (const s of steps(load(name))) {
-      for (const [k, v] of Object.entries(s.env ?? {})) {
-        if (!String(v).includes("secrets.")) continue;
-        assert.fail(`secret in env ${k} of step ${s.name ?? s.id}`);
-      }
+    const wf = load(name);
+    for (const [job, j] of Object.entries(wf.jobs))
+      for (const s of j.steps)
+        for (const [k, v] of Object.entries(s.env ?? {})) {
+          if (!String(v).includes("secrets.")) continue;
+          // The one exception: the Cloudflare keys, in redator's cover job
+          // only (checked in the cover tests below).
+          if (name === "redator" && job === "cover" && CF_ENV[k] === v)
+            continue;
+          assert.fail(`secret in env ${k} of step ${s.name ?? s.id}`);
+        }
+    for (const s of steps(wf)) {
       for (const [k, v] of Object.entries(s.with ?? {})) {
         if (!String(v).includes("secrets.")) continue;
         assert.ok(
@@ -704,6 +725,7 @@ test("redator: prepare labels, write runs the agent, rollback returns the issue"
   assert.deepEqual(Object.keys(wf.jobs), [
     "prepare",
     "write",
+    "cover",
     "publish",
     "rollback",
   ]);
@@ -1479,4 +1501,99 @@ test("promocoes: only publish pushes, only promocoes.json, only to dados", () =>
     [...new Set(read("promocoes").match(/secrets\.\w+/g))],
     ["secrets.CLAUDE_CODE_OAUTH_TOKEN"],
   );
+});
+
+// redator's cover job: turns the agent's cover prompt into an image with the
+// free Cloudflare model. It runs agent text (as data), so it holds no GitHub
+// token, only the Cloudflare keys, and never the App key.
+test("redator: the cover job makes the image with the Cloudflare keys only", () => {
+  const wf = load("redator");
+  const { cover, publish } = wf.jobs;
+  assert.ok(cover, "cover job");
+  assert.deepEqual(cover.needs, ["prepare", "write"]);
+  assert.equal(cover.if, "needs.write.result == 'success'");
+  assert.deepEqual(cover.permissions, {});
+  assert.ok(Number(cover["timeout-minutes"]) <= 15);
+  assert.ok(!cover.steps.some((s) => s.id === "claude"));
+  assert.deepEqual(cover.steps.filter(isAppToken), []);
+  assert.doesNotMatch(JSON.stringify(cover), /LETSGO_APP|app-write|GH_TOKEN/);
+
+  const at = (pred: (s: Step) => boolean) => cover.steps.findIndex(pred);
+  const checkout = at((s) => !!s.uses?.startsWith("actions/checkout@"));
+  assert.ok(checkout >= 0);
+  // Code always from main, as in promocoes and data.yml.
+  assert.equal(cover.steps[checkout].with?.ref, "main");
+  assert.equal(cover.steps[checkout].with?.["persist-credentials"], false);
+
+  const pip = at((s) => /pip install/.test(s.run ?? ""));
+  assert.match(
+    String(cover.steps[pip].run),
+    /pip install --require-hashes -r scripts\/images\/requirements\.txt/,
+  );
+  assert.deepEqual(cover.steps[pip].env ?? {}, {});
+
+  const download = at(
+    (s) => !!s.uses?.startsWith("actions/download-artifact@"),
+  );
+  assert.equal(cover.steps[download].with?.name, "agent-output");
+  assert.equal(
+    cover.steps[download].with?.path,
+    "${{ runner.temp }}/agent-output",
+  );
+
+  // Only the generating step holds the keys, and nothing else secret.
+  const gen = at((s) => /scripts\/images\/cover\.ts/.test(s.run ?? ""));
+  assert.equal(
+    cover.steps[gen].run?.trim(),
+    'node scripts/images/cover.ts "$RUNNER_TEMP/agent-output/pr.json" "$RUNNER_TEMP/cover/cover.jpg"',
+  );
+  const env = cover.steps[gen].env ?? {};
+  for (const [k, v] of Object.entries(CF_ENV)) assert.equal(env[k], v, k);
+  for (const [k, v] of Object.entries(env))
+    if (!(k in CF_ENV)) {
+      assert.equal(k, "IMAGE_USAGE_LOG");
+      assert.doesNotMatch(String(v), /secrets\./);
+    }
+  cover.steps.forEach((s, i) => {
+    if (i !== gen) assert.doesNotMatch(JSON.stringify(s), /secrets\./, s.name);
+  });
+
+  const upload = at((s) => !!s.uses?.startsWith("actions/upload-artifact@"));
+  assert.equal(cover.steps[upload].with?.name, "cover-image");
+  assert.equal(cover.steps[upload].with?.path, "${{ runner.temp }}/cover");
+  assert.equal(cover.steps[upload].with?.["if-no-files-found"], "ignore");
+  assert.equal(cover.steps[upload].with?.["retention-days"], 1);
+  assert.equal(cover.steps[upload].with?.overwrite, true);
+  assert.deepEqual(
+    [checkout, pip, download, gen, upload].sort((x, y) => x - y),
+    [checkout, pip, download, gen, upload],
+  );
+
+  // publish waits for the cover and runs whether or not one was made.
+  assert.deepEqual(publish.needs, ["prepare", "write", "cover"]);
+  assert.equal(publish.if, REDATOR_PUBLISH_IF);
+});
+
+test("no workflow allows paid images; the Cloudflare keys live only in redator's cover job", () => {
+  const all = readdirSync(".github/workflows").filter((f) =>
+    f.endsWith(".yml"),
+  );
+  for (const file of all) {
+    const name = file.slice(0, -".yml".length);
+    assert.doesNotMatch(read(name), /IMAGE_ALLOW_PAID/, name);
+    const wf = load(name);
+    for (const [job, j] of Object.entries(wf.jobs)) {
+      const text = JSON.stringify(j);
+      if (name === "redator" && job === "cover") continue;
+      assert.doesNotMatch(text, /CF_ACCOUNT_ID|CF_API_TOKEN/, `${name}.${job}`);
+    }
+    // Nor at the workflow level, where every job would inherit them.
+    const { jobs: _jobs, ...top } = wf;
+    void _jobs;
+    assert.doesNotMatch(
+      JSON.stringify(top),
+      /CF_ACCOUNT_ID|CF_API_TOKEN/,
+      name,
+    );
+  }
 });
