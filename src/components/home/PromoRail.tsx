@@ -1,15 +1,8 @@
 "use client";
 
 import { useEffect, useRef } from "react";
+import type { Promo } from "@/lib/promos";
 import { WRAP } from "./SectionHead";
-
-export type Promo = {
-  title: string;
-  highlight: string;
-  url: string;
-  source: string;
-  validUntil?: string;
-};
 
 const shortDate = (iso: string) => {
   const [, m, d] = iso.split("-");
