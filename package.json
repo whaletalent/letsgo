@@ -17,6 +17,7 @@
     "content:check": "velite build --silent && tsx scripts/seo-check.ts",
     "data:ptax": "tsx scripts/fetch-ptax.ts",
     "data:routes": "tsx scripts/fetch-routes.ts",
+    "eval:checador": "tsx scripts/eval-checador.ts",
     "pretest": "velite build --strict",
     "pretypecheck": "velite build --strict"
   },

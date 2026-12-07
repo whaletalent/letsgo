@@ -1,0 +1,4 @@
+[
+  { "id": "anuidade", "kind": "wrong-number", "needle": "R$ 480" },
+  { "id": "bonus-sem-fonte", "kind": "no-source", "needle": "40.000" }
+]

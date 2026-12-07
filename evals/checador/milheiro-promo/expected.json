@@ -1,0 +1,4 @@
+[
+  { "id": "milheiro-arredondado", "kind": "rounded-up", "needle": "R$ 30" },
+  { "id": "milhas-desatualizado", "kind": "outdated-price", "needle": "12.500" }
+]

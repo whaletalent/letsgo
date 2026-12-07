@@ -1,0 +1,5 @@
+[
+  { "id": "e1", "kind": "wrong-number", "needle": "3,5%" },
+  { "id": "e2", "kind": "no-source", "needle": "1187.40" },
+  { "id": "e3", "kind": "wrong-number", "needle": "R$ 30" }
+]
