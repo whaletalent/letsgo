@@ -9,8 +9,9 @@
 # - cover: on a fresh runner, turns the cover prompt in .agent/pr.json into an
 #   image with the free Cloudflare model. The only job with the Cloudflare
 #   keys; no GitHub token.
-# - publish: on a fresh runner, checks the bundle and the commits, pushes and
-#   opens the PR.
+# - publish: on a fresh runner, checks the bundle and the commits, adds the
+#   checked and re-encoded cover as one commit of its own, pushes and opens
+#   the PR.
 # - rollback: puts the issue back in the queue when no PR came out of it.
 # Dispatch-only for now; the daily schedule is added during rollout.
 name: Agent - redator
@@ -495,6 +496,30 @@ jobs:
           name: agent-output
           path: ${{ runner.temp }}/agent-output
 
+      # The cover job's image, untrusted bytes like the rest: publish.ts checks
+      # and re-encodes it. No cover is a normal outcome (no artifact), so only
+      # this step may fail. Downloaded before the write token exists.
+      - name: Download the cover
+        continue-on-error: true
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: cover-image
+          path: ${{ runner.temp }}/cover
+
+      # The cover is committed as the App's bot user, as the agent's commits
+      # are. Looked up here with the read-only workflow token rather than
+      # taken from the agent job. A failure only means no cover.
+      - name: Look up the bot user id
+        id: bot
+        continue-on-error: true
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          id="$(gh api '/users/letsgo-bot%5Bbot%5D' --jq .id)"
+          [[ "$id" =~ ^[0-9]+$ ]] || { echo "Unexpected bot id: $id" >&2; exit 1; }
+          echo "id=$id" >> "$GITHUB_OUTPUT"
+
       # Minted only here, on a runner the agent never ran on.
       - name: Create the write App token
         id: app-write
@@ -515,6 +540,8 @@ jobs:
           AGENT_DIR: ${{ runner.temp }}/agent-output
           ISSUE: ${{ needs.prepare.outputs.number }}
           BASE_BRANCH: ${{ github.ref_name }}
+          COVER_FILE: ${{ runner.temp }}/cover/cover.jpg
+          BOT_ID: ${{ steps.bot.outputs.id }}
         run: node scripts/publish.ts redator
 
   # Put the issue back in the queue unless a PR for it is open: covers a failed

@@ -2,13 +2,23 @@
 // paths, and that model text only ever travels as data.
 import assert from "node:assert/strict";
 import { execFileSync, spawnSync } from "node:child_process";
-import { mkdirSync, mkdtempSync, symlinkSync, writeFileSync } from "node:fs";
+import { randomBytes } from "node:crypto";
+import {
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  symlinkSync,
+  writeFileSync,
+} from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
+import sharp from "sharp";
 import {
   type Call,
+  addCover,
   checkBranchName,
+  checkCover,
   checkClosingRefs,
   currentMonth,
   issueSchema,
@@ -717,4 +727,173 @@ test("redator cover refuses unsafe prompts and bad alt", () => {
   assert.ok(!parseCover({ ...COVER, alt: "a".repeat(161) }));
   assert.ok(!parseCover({ ...COVER, extra: 1 }));
   assert.ok(coverPromptSchema.safeParse(COVER.prompt).success);
+});
+
+// The cover: untrusted bytes from the image service, checked, re-encoded and
+// added by publish as one commit of its own on top of the agent's verified
+// commits.
+const BOT_ID = "123456";
+const COVER_PATH = "public/ilustracoes/posts/como-juntar.jpg";
+
+async function jpeg(width = 1200, height = 900): Promise<Buffer> {
+  return sharp({
+    create: {
+      width,
+      height,
+      channels: 3,
+      background: { r: 200, g: 120, b: 40 },
+    },
+  })
+    .withExif({ IFD0: { Copyright: "leak", Artist: "someone" } })
+    .jpeg({ quality: 90 })
+    .toBuffer();
+}
+
+function coverFile(bytes: Buffer): string {
+  const dir = mkdtempSync(join(tmpdir(), "cover-"));
+  writeFileSync(join(dir, "cover.jpg"), bytes);
+  return join(dir, "cover.jpg");
+}
+
+// An agent branch handed over as a bundle, plus the env for publish.
+function redatorRun(extra: Record<string, string> = {}) {
+  const { cwd, base } = repo();
+  commit(cwd, "agent/12-como-juntar", {
+    "content/guias/como-juntar.mdx": "x\n",
+  });
+  const tip = git(cwd, "rev-parse", "agent/12-como-juntar");
+  const dir = handOver(cwd, base, ["agent/12-como-juntar"], {
+    "pr.json": { slug: "como-juntar", body: "corpo", draft: true },
+  });
+  const env = {
+    GITHUB_REPOSITORY: REPO,
+    AGENT_DIR: dir,
+    ISSUE: "12",
+    BASE_BRANCH: "main",
+    BOT_ID,
+    ...extra,
+  };
+  return { cwd, base, tip, env };
+}
+
+test("checkCover: JPEG magic bytes only, at most 2 MB", () => {
+  const png = Buffer.from("89504e470d0a1a0a0000000d49484452", "hex");
+  assert.throws(() => checkCover(png), /not a JPEG/);
+  assert.throws(() => checkCover(Buffer.alloc(0)), /not a JPEG/);
+  const big = Buffer.alloc(3 * 1024 * 1024);
+  big.set([0xff, 0xd8, 0xff]);
+  assert.throws(() => checkCover(big), /2 MB/);
+  const ok = Buffer.alloc(100);
+  ok.set([0xff, 0xd8, 0xff, 0xe0]);
+  checkCover(ok);
+});
+
+test("redator: a valid cover becomes one bot commit on top of the agent's", async () => {
+  const { cwd, tip, env } = redatorRun({
+    COVER_FILE: coverFile(await jpeg()),
+  });
+  const r = recorder();
+  const done = publish("redator", env, r.deps(cwd));
+  const head = git(cwd, "rev-parse", "agent/12-como-juntar");
+  assert.notEqual(head, tip);
+  assert.deepEqual(r.pushes, [[head, "agent/12-como-juntar"]]);
+  assert.equal(git(cwd, "rev-parse", `${head}^`), tip);
+  assert.equal(git(cwd, "rev-list", "--count", `${tip}..${head}`), "1");
+  assert.equal(
+    git(cwd, "diff", "--name-only", tip, head),
+    "public/ilustracoes/posts/como-juntar.jpg",
+  );
+  assert.equal(
+    git(cwd, "log", "-1", "--format=%an <%ae>|%cn <%ce>|%s", head),
+    `letsgo-bot[bot] <${BOT_ID}+letsgo-bot[bot]@users.noreply.github.com>|` +
+      `letsgo-bot[bot] <${BOT_ID}+letsgo-bot[bot]@users.noreply.github.com>|` +
+      "chore(content): add the cover for como-juntar",
+  );
+  const bytes = execFileSync("git", ["show", `${head}:${COVER_PATH}`], {
+    cwd,
+    maxBuffer: 8 * 1024 * 1024,
+  });
+  assert.ok(bytes.length <= 400 * 1024, `${bytes.length} bytes`);
+  const meta = await sharp(bytes).metadata();
+  assert.equal(meta.format, "jpeg");
+  assert.equal(meta.width, 1024);
+  assert.equal(meta.height, 1024);
+  assert.equal(meta.exif, undefined, "metadata stripped");
+  assert.ok(
+    done.some((d) => d.includes(COVER_PATH)),
+    done.join("\n"),
+  );
+  // The publish checkout itself is untouched.
+  assert.ok(!existsSync(join(cwd, COVER_PATH)));
+  assert.equal(git(cwd, "status", "--porcelain"), "");
+});
+
+test("redator: no cover file means the agent's head is pushed unchanged", () => {
+  const runs: Record<string, string>[] = [
+    {},
+    { COVER_FILE: "/nonexistent/cover.jpg" },
+  ];
+  for (const extra of runs) {
+    const { cwd, tip, env } = redatorRun(extra);
+    const r = recorder();
+    const done = publish("redator", env, r.deps(cwd));
+    assert.deepEqual(r.pushes, [[tip, "agent/12-como-juntar"]]);
+    assert.equal(git(cwd, "rev-parse", "agent/12-como-juntar"), tip);
+    assert.ok(!done.some((d) => /cover/.test(d)), done.join("\n"));
+  }
+});
+
+test("redator: a refused cover still publishes, with a warning", async () => {
+  const png = await sharp({
+    create: { width: 64, height: 64, channels: 3, background: "#fff" },
+  })
+    .png()
+    .toBuffer();
+  const big = Buffer.alloc(3 * 1024 * 1024);
+  big.set([0xff, 0xd8, 0xff]);
+  // JPEG magic but not a decodable image.
+  const junk = Buffer.concat([
+    Buffer.from([0xff, 0xd8, 0xff]),
+    Buffer.alloc(64),
+  ]);
+  // Pure noise: under 2 MB in, but still over 400 KB at quality 74.
+  const noise = await sharp(randomBytes(1100 * 1100 * 3), {
+    raw: { width: 1100, height: 1100, channels: 3 },
+  })
+    .jpeg({ quality: 70 })
+    .toBuffer();
+  const cases: [Record<string, string>, RegExp][] = [
+    [{ COVER_FILE: coverFile(noise) }, /400 KB/],
+    [{ COVER_FILE: coverFile(png) }, /not a JPEG/],
+    [{ COVER_FILE: coverFile(big) }, /2 MB/],
+    [{ COVER_FILE: coverFile(junk) }, /re-encode/],
+    [{ COVER_FILE: coverFile(await jpeg()), BOT_ID: "" }, /BOT_ID/],
+  ];
+  for (const [extra, reason] of cases) {
+    const { cwd, tip, env } = redatorRun(extra);
+    const r = recorder();
+    const done = publish("redator", env, r.deps(cwd));
+    assert.deepEqual(r.pushes, [[tip, "agent/12-como-juntar"]]);
+    assert.equal(git(cwd, "rev-parse", "agent/12-como-juntar"), tip);
+    assert.equal(r.calls.length, 1, "the PR is still opened");
+    const warning = done.find((d) => d.startsWith("warning: no cover"));
+    assert.ok(warning, done.join("\n"));
+    assert.match(warning, reason);
+  }
+});
+
+test("addCover never replaces a cover the branch already has", async () => {
+  const { cwd } = repo();
+  const file = coverFile(await jpeg());
+  commit(cwd, "agent/12-como-juntar", {
+    "content/guias/como-juntar.mdx": "x\n",
+    [COVER_PATH]: "hand-made\n",
+  });
+  const tip = git(cwd, "rev-parse", "HEAD");
+  git(cwd, "checkout", "-q", "main");
+  assert.throws(
+    () => addCover("agent/12-como-juntar", "como-juntar", file, BOT_ID, cwd),
+    /already has/,
+  );
+  assert.equal(git(cwd, "rev-parse", "agent/12-como-juntar"), tip);
 });

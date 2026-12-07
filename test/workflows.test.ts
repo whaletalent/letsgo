@@ -13,6 +13,7 @@ type Step = {
   run?: string;
   with?: Record<string, unknown>;
   env?: Record<string, string>;
+  "continue-on-error"?: boolean;
 };
 type Job = {
   if?: string;
@@ -1602,4 +1603,37 @@ test("no workflow allows paid images; the Cloudflare keys live only in redator's
       name,
     );
   }
+});
+
+// redator's publish takes the cover as untrusted data: the download may fail
+// (no cover is normal), it comes before the write token, and only the
+// publish step gets the file and the bot id.
+test("redator: publish downloads the cover before the write token, tolerating none", () => {
+  const { publish } = load("redator").jobs;
+  const at = (pred: (s: Step) => boolean) => publish.steps.findIndex(pred);
+  const agentOutput = at((s) => s.with?.name === "agent-output");
+  const cover = at((s) => s.with?.name === "cover-image");
+  const bot = at((s) => s.id === "bot");
+  const token = at(isAppToken);
+  const run = at((s) => s.run === "node scripts/publish.ts redator");
+  assert.ok(cover >= 0, "cover download");
+  const download = publish.steps[cover];
+  assert.ok(download.uses?.startsWith("actions/download-artifact@"));
+  assert.equal(download.with?.path, "${{ runner.temp }}/cover");
+  assert.equal(download["continue-on-error"], true);
+  assert.equal(publish.steps[bot]["continue-on-error"], true);
+  assert.deepEqual(publish.steps[bot].env, { GH_TOKEN: READ_TOKEN });
+  assert.doesNotMatch(JSON.stringify(publish.steps[bot]), /secrets\./);
+  // Only the two new steps may fail.
+  publish.steps.forEach((s, i) => {
+    if (i !== cover && i !== bot)
+      assert.ok(!s["continue-on-error"], s.name ?? s.uses);
+  });
+  assert.deepEqual(
+    [agentOutput, cover, bot, token, run].sort((x, y) => x - y),
+    [agentOutput, cover, bot, token, run],
+  );
+  const env = publish.steps[run].env ?? {};
+  assert.equal(env.COVER_FILE, "${{ runner.temp }}/cover/cover.jpg");
+  assert.equal(env.BOT_ID, "${{ steps.bot.outputs.id }}");
 });
