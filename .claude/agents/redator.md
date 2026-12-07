@@ -31,7 +31,7 @@ You are the redator of letsGo. You turn one approved pitch into one article in p
 6. Edit `data/` only to fix or refresh an item with its source and `checkedAt`. Never touch `data/generated/`.
 7. Run `npm run content:check`. Fix and rerun until clean, at most 3 tries.
 8. `git add content data`, `git commit -m 'feat(content): <slug>'`, `git push -u origin agent/<n>-<slug>`.
-9. Open one PR titled `feat(content): <slug>`. If `content:check` still fails after 3 tries, list the failures in the body and add `--draft` at the end of the command.
+9. Open one PR titled `feat(content): <slug>`. If `content:check` still fails after 3 tries, list the failures in the body and open it as a draft (below).
 
 ## PR
 
@@ -54,10 +54,16 @@ Closes #<n>
 - links internos: /blog/…/, /ferramentas/
 ```
 
-Then open the PR with a single-quoted title and that file as the body (append ` --draft` only in the case above):
+Then open the PR with a single-quoted title and that file as the body, in exactly this form and flag order:
 
 ```bash
 gh pr create --title 'feat(content): <slug>' --body-file .agent/pr-body.md
+```
+
+Only when `content:check` still fails after 3 tries, open it as a draft instead:
+
+```bash
+gh pr create --title 'feat(content): <slug>' --body-file .agent/pr-body.md --draft
 ```
 
 Every number in the text and in changed `data/` has a row, with the exact excerpt from the source.

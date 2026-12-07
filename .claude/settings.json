@@ -51,7 +51,9 @@
       "Read(//home/runner/work/_actions/**)",
       "Bash(*--output*)",
       "Bash(*--ext-diff*)",
-      "Bash(*--textconv*)"
+      "Bash(*--textconv*)",
+      "Bash(*--body-file*--body-file*)",
+      "Bash(*--body-file=*)"
     ]
   }
 }

@@ -52,7 +52,7 @@ Open one issue per item. Write its body (`<arquivo, o que está errado, fonte>`)
 gh issue create --label agente --title '<problema em pt-BR>' --body-file .agent/issue.md
 ```
 
-Write the title yourself in pt-BR and don't copy page text into it. Titles travel on the command line: never put a backtick, `$`, `\` or `'` in a title. Examples: a source that disappeared, a value you can't confirm, a post whose advice no longer holds. Use only the `agente` label. Never add `aprovada`, `pauta-proposta` or `checado`.
+Write the title yourself in pt-BR and don't copy page text into it. Titles travel on the command line: never put a backtick, `$`, `\`, `'` or a space followed by `-` in a title. Examples: a source that disappeared, a value you can't confirm, a post whose advice no longer holds. Use only the `agente` label. Never add `aprovada`, `pauta-proposta` or `checado`.
 
 ## Never
 

@@ -199,8 +199,10 @@ test("PR titles are conventional commits", () => {
 test("bodies go through .agent/ files, never heredocs or stdin", () => {
   for (const name of Object.keys(TOOLS)) {
     const { body } = readAgent(`${name}.md`);
-    assert.doesNotMatch(body, /<<\s*'?BODY/, name);
-    assert.doesNotMatch(body, /--body-file -(\s|$)/m, name);
+    // No heredoc or here-string of any kind, no stdin body in any form.
+    assert.doesNotMatch(body, /<</, name);
+    assert.doesNotMatch(body, /--body-file[ =]+-(?![\w-])/, name);
+    assert.doesNotMatch(body, /(^|\s)-F[ =]*-(?![\w-])/m, name);
     assert.doesNotMatch(body, /--body\s/, name);
     const uses = body.match(/--body-file \S+/g) ?? [];
     if (name !== "redator" || uses.length)
@@ -214,7 +216,7 @@ test("agents that write titles are told which characters to avoid", () => {
   for (const name of ["pauteiro", "manutencao"])
     assert.match(
       readAgent(`${name}.md`).body,
-      /never put a backtick, `\$`, `\\` or `'` in a title/,
+      /never put a backtick, `\$`, `\\`, `'` or a space followed by `-` in a title/,
       name,
     );
 });

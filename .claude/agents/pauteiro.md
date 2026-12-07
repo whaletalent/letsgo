@@ -62,7 +62,7 @@ Then open the issue with a single-quoted title and that file as the body:
 gh issue create --label pauta-proposta --label agente --title '<pergunta curta em pt-BR>' --body-file .agent/pitch.md
 ```
 
-- Write titles and bodies in pt-BR. Don't copy reader text verbatim; cite the suggestion as `#<number>`. Never copy reader text into the title. Titles travel on the command line: never put a backtick, `$`, `\` or `'` in a title.
+- Write titles and bodies in pt-BR. Don't copy reader text verbatim; cite the suggestion as `#<number>`. Never copy reader text into the title. Titles travel on the command line: never put a backtick, `$`, `\`, `'` or a space followed by `-` in a title.
 - Use only the labels `pauta-proposta` and `agente`. Never add or remove `aprovada`, `em-redacao` or `checado`: approval is a human decision.
 - Don't write files other than `.agent/pitch.md`, open PRs or comment on issues.
 

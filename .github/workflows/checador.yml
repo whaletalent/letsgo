@@ -100,7 +100,9 @@ jobs:
       # of its work. --permission-mode default denies anything not allowed below
       # (the action's default, auto mode, would let a safety review pass other
       # calls). Reads stay in the workspace; writes outside content/ and data/ go
-      # only to .agent/, where bodies are written before gh sends them. The deny
+      # only to .agent/, where bodies are written before gh sends them. Every gh
+      # rule ends on a fixed body file, and denies stop flags smuggled through
+      # the title's *. The deny
       # rules are .claude/settings.json plus CI-only rules against reading
       # credentials.
       - name: Run the agent
@@ -133,9 +135,9 @@ jobs:
             --allowedTools 'Edit(./.agent/**)'
             --allowedTools 'WebFetch'
             --allowedTools 'Bash(gh pr diff ${{ github.event.pull_request.number }})'
-            --allowedTools 'Bash(gh pr review ${{ github.event.pull_request.number }} --comment --body-file .agent/*)'
-            --allowedTools 'Bash(gh pr review ${{ github.event.pull_request.number }} --request-changes --body-file .agent/*)'
-            --allowedTools 'Bash(gh pr comment ${{ github.event.pull_request.number }} --body-file .agent/*)'
+            --allowedTools 'Bash(gh pr review ${{ github.event.pull_request.number }} --comment --body-file .agent/review.md)'
+            --allowedTools 'Bash(gh pr review ${{ github.event.pull_request.number }} --request-changes --body-file .agent/review.md)'
+            --allowedTools 'Bash(gh pr comment ${{ github.event.pull_request.number }} --body-file .agent/comment.md)'
             --allowedTools 'Bash(gh pr edit ${{ github.event.pull_request.number }} --add-label checado)'
             --disallowedTools 'Write(.github/**)'
             --disallowedTools 'Write(package*.json)'
@@ -187,6 +189,8 @@ jobs:
             --disallowedTools 'Bash(*--output*)'
             --disallowedTools 'Bash(*--ext-diff*)'
             --disallowedTools 'Bash(*--textconv*)'
+            --disallowedTools 'Bash(*--body-file*--body-file*)'
+            --disallowedTools 'Bash(*--body-file=*)'
             --disallowedTools 'Read(//tmp/**)'
             --disallowedTools 'Read(~/.*)'
             --disallowedTools 'Read(~/.*/**)'
@@ -216,8 +220,16 @@ jobs:
             --disallowedTools 'Bash(git commit *--file*)'
             --disallowedTools 'Bash(git commit *--template*)'
             --disallowedTools 'Bash(*--body-file /*)'
-            --disallowedTools 'Bash(*--body-file=/*)'
-            --disallowedTools 'Bash(* -F /*)'
+            --disallowedTools 'Bash(*--title * -* --body-file*)'
+            --disallowedTools 'Bash(* -F *)'
+            --disallowedTools 'Bash(*.git/*)'
+            --disallowedTools 'Bash(* -l *)'
+            --disallowedTools 'Bash(*--label=*)'
+            --disallowedTools 'Bash(*--label*--label*--label*)'
+            --disallowedTools 'Bash(*--label aprovada*)'
+            --disallowedTools 'Bash(*--add-label aprovada*)'
+            --disallowedTools 'Bash(*--label*--label*)'
+            --disallowedTools 'Bash(*--label pauta-proposta*)'
 
       - name: Usage summary
         if: always() && steps.claude.outcome != 'skipped'
