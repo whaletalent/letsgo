@@ -1,7 +1,7 @@
 // Static checks on the agent workflows: permissions, limits, tool allow-lists
 // and the rules that keep secrets and PR code apart. No workflow runs here.
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
+import { readFileSync, readdirSync } from "node:fs";
 import { test } from "node:test";
 import { parse } from "yaml";
 
@@ -64,11 +64,11 @@ const AGENTS = {
     maxTurns: 35,
     allowed: [
       "Read(./**)",
-      "Write(./content/**)",
-      "Write(./data/**)",
+      "Write(./content/**/*.mdx)",
+      "Edit(./content/**/*.mdx)",
+      "Write(./data/*.yml)",
+      "Edit(./data/*.yml)",
       "Write(./.agent/**)",
-      "Edit(./content/**)",
-      "Edit(./data/**)",
       "Edit(./.agent/**)",
       "WebFetch",
       ...NARROW_GIT,
@@ -91,9 +91,9 @@ const AGENTS = {
     maxTurns: 20,
     allowed: [
       "Read(./**)",
+      "Edit(./content/**/*.mdx)",
+      "Edit(./data/*.yml)",
       "Write(./.agent/**)",
-      "Edit(./content/**)",
-      "Edit(./data/**)",
       "Edit(./.agent/**)",
       "WebFetch",
       ...NARROW_GIT,
@@ -154,6 +154,10 @@ const CI_ONLY_DENY = [
   "Bash(*|*)",
   "Bash(*$RUNNER_TEMP*)",
   "Bash(*$GITHUB_*)",
+  // A nested repository or package in content/ would let `cd content && git
+  // status` (core.fsmonitor) or `npm run` from there run code.
+  "Bash(cd:*)",
+  "Bash(*cd *)",
 ];
 
 // Denies that .claude/settings.json must hold (mirrored from the workflows).
@@ -166,6 +170,20 @@ const SETTINGS_MUST_DENY = [
   "Bash(*--output*)",
   "Bash(*--ext-diff*)",
   "Bash(*--textconv*)",
+  // Files that make git or npm run code. Claude Code matches only the Edit
+  // form (it covers the Write tool too); the Write form is kept for clarity.
+  "Write(**/.git/**)",
+  "Edit(**/.git/**)",
+  "Write(**/package.json)",
+  "Edit(**/package.json)",
+  "Write(**/.npmrc)",
+  "Edit(**/.npmrc)",
+  "Write(**/node_modules/**)",
+  "Edit(**/node_modules/**)",
+  "Write(**/.gitattributes)",
+  "Edit(**/.gitattributes)",
+  "Write(**/.gitmodules)",
+  "Edit(**/.gitmodules)",
 ];
 
 const settingsDeny = (
@@ -227,7 +245,16 @@ const READ_ONLY = {
   issues: "read",
   "pull-requests": "read",
 };
-const READ_TOKEN = "${{ steps.app-read.outputs.token }}";
+// The agent jobs use the workflow token, read-only, so the App key never
+// enters a job where an agent runs (create-github-app-token's post step would
+// receive it at job end).
+const READ_TOKEN = "${{ github.token }}";
+const AGENT_JOB_PERMISSIONS: Record<string, Record<string, string>> = {
+  pauteiro: READ_ONLY,
+  redator: READ_ONLY,
+  checador: { contents: "read", "pull-requests": "read" },
+  manutencao: READ_ONLY,
+};
 const WRITE_TOKEN = "${{ steps.app-write.outputs.token }}";
 
 // Read-only GitHub commands the agents may run, and nothing else under Bash.
@@ -291,17 +318,28 @@ for (const [name, spec] of Object.entries(AGENTS)) {
     const step = claudeStep(wf);
     const agentKey = Object.keys(wf.jobs).find((k) => wf.jobs[k] === job)!;
 
-    // The agent job mints one token, read-only, before the agent.
-    assert.deepEqual(
-      job.steps.filter(isAppToken).map((s) => s.id),
-      ["app-read"],
-    );
-    assert.deepEqual(permissionsOf(before.filter(isAppToken)[0]), READ_ONLY);
+    // The agent job mints no App token and never sees the App key: it runs
+    // on the workflow token, read-only.
+    const jobText = JSON.stringify(job);
+    assert.doesNotMatch(jobText, /LETSGO_APP_PRIVATE_KEY/);
+    assert.doesNotMatch(jobText, /create-github-app-token/);
+    assert.doesNotMatch(jobText, /LETSGO_APP_ID/);
+    assert.deepEqual(job.steps.filter(isAppToken), []);
+    assert.deepEqual(job.permissions, AGENT_JOB_PERMISSIONS[name]);
     for (const s of job.steps) {
       const text = JSON.stringify(s);
-      assert.doesNotMatch(text, /app-write|steps\.app\.outputs/, s.name);
-      assert.doesNotMatch(text, /github\.token|secrets\.GITHUB_TOKEN/, s.name);
+      assert.doesNotMatch(
+        text,
+        /app-read|app-write|steps\.app\.outputs/,
+        s.name,
+      );
+      assert.doesNotMatch(text, /secrets\.GITHUB_TOKEN/, s.name);
+      if (s.env?.GH_TOKEN) assert.equal(s.env.GH_TOKEN, READ_TOKEN, s.name);
     }
+    // The only secret in the agent job is the Claude token.
+    for (const s of before)
+      for (const v of Object.values(s.with ?? {}))
+        assert.doesNotMatch(String(v), /secrets\./, s.name);
     // No step after the agent starts holds the App key.
     for (const s of after)
       assert.doesNotMatch(JSON.stringify(s), /secrets\./, s.name);
@@ -315,6 +353,8 @@ for (const [name, spec] of Object.entries(AGENTS)) {
     assert.equal(upload?.if, "steps.claude.outcome == 'success'");
     assert.equal(upload?.with?.path, "${{ runner.temp }}/agent-output");
     assert.equal(upload?.with?.["retention-days"], 1);
+    // A re-run replaces the artifact instead of failing on the name.
+    assert.equal(upload?.with?.overwrite, true);
 
     // publish: its own job, after the agent job succeeded, on a fresh runner.
     const publish = wf.jobs.publish;
@@ -402,7 +442,7 @@ for (const [name, spec] of Object.entries(AGENTS)) {
 
   test(`${name}: App tokens scoped to this repository`, () => {
     const tokens = steps(load(name)).filter(isAppToken);
-    assert.ok(tokens.length >= 2);
+    assert.ok(tokens.length >= 1);
     for (const app of tokens) {
       assert.match(
         String(app.uses),
@@ -643,16 +683,19 @@ test("ci runs actionlint pinned to a version and digest", () => {
   assert.match(text, /rhysd\/actionlint:1\.7\.12@sha256:[0-9a-f]{64}/);
 });
 
-test("third-party actions are pinned to commit SHAs", () => {
-  for (const name of ALL) {
+// Agent workflows pin every action; all workflows pin checkout and
+// setup-node, which run in every job.
+test("actions are pinned to commit SHAs; checkout and setup-node everywhere", () => {
+  const all = readdirSync(".github/workflows")
+    .filter((f) => f.endsWith(".yml"))
+    .map((f) => f.slice(0, -".yml".length));
+  assert.ok(all.length >= ALL.length + 3);
+  for (const name of all) {
     for (const line of read(name).split("\n")) {
       const m = line.match(/uses:\s*(\S+)@(\S+)(.*)$/);
-      if (
-        !m ||
-        m[1].startsWith("actions/checkout") ||
-        m[1].startsWith("actions/setup-node")
-      )
-        continue;
+      if (!m) continue;
+      const always = /^actions\/(checkout|setup-node)$/.test(m[1]);
+      if (!always && !ALL.includes(name)) continue;
       assert.match(m[2], /^[0-9a-f]{40}$/, `${name}: ${m[1]} pinned`);
       assert.match(m[3], /# v\d/, `${name}: ${m[1]} has a version comment`);
     }
@@ -779,3 +822,151 @@ for (const name of ["redator", "manutencao"]) {
     assert.ok(!allow.some((r) => matches(r, BLOCKED[1])));
   });
 }
+
+// Approximates Claude Code's gitignore-style path rules for paths relative to
+// the workspace: `**/` is any number of directories, `**` anything, `*` one
+// path segment. `./` and a leading `/` (the settings file's directory, the
+// workspace here) both anchor at the root.
+function pathMatches(rule: string, tool: "Write" | "Edit", path: string) {
+  const m = rule.match(/^(Write|Edit)\((.*)\)$/);
+  if (!m || m[1] !== tool) return false;
+  const glob = m[2].replace(/^\.\//, "").replace(/^\//, "");
+  let re = "";
+  for (let i = 0; i < glob.length; i++) {
+    if (glob.startsWith("**/", i)) {
+      re += "(?:.*/)?";
+      i += 2;
+    } else if (glob.startsWith("**", i)) {
+      re += ".*";
+      i += 1;
+    } else if (glob[i] === "*") re += "[^/]*";
+    else re += glob[i].replace(/[.+?^${}()|[\]\\]/g, "\\$&");
+  }
+  return new RegExp(`^${re}$`).test(path);
+}
+
+test("path matcher follows gitignore-style globs", () => {
+  assert.ok(pathMatches("Edit(./content/**/*.mdx)", "Edit", "content/a.mdx"));
+  assert.ok(
+    pathMatches("Edit(./content/**/*.mdx)", "Edit", "content/guias/a.mdx"),
+  );
+  assert.ok(!pathMatches("Edit(./data/*.yml)", "Edit", "data/generated/x.yml"));
+  assert.ok(pathMatches("Edit(**/.git/**)", "Edit", "content/.git/config"));
+  assert.ok(pathMatches("Edit(**/.git/**)", "Edit", ".git/config"));
+  assert.ok(!pathMatches("Write(**/.git/**)", "Edit", ".git/config"));
+});
+
+// Files the content agents need: posts (velite collects only *.mdx under
+// content/) and the data/*.yml that src/lib/data.ts reads.
+const MAY_WRITE = [
+  "content/guias/como-juntar-milhas-sem-viajar.mdx",
+  "content/noticias/nova-tabela-de-resgate.mdx",
+  "data/milheiro.yml",
+  ".agent/pr.json",
+];
+// Files that would let git or npm run code, or that the agents never need.
+const RUNS_CODE = [
+  "content/.git/config",
+  "content/.git/hooks/post-checkout",
+  "data/.git/config",
+  ".agent/.git/config",
+  ".git/config",
+  "content/package.json",
+  "data/package.json",
+  ".agent/package.json",
+  "content/.npmrc",
+  ".agent/.npmrc",
+  ".npmrc",
+  "content/node_modules/x/index.js",
+  "node_modules/.bin/velite",
+  "content/.gitattributes",
+  ".gitattributes",
+  "content/.gitmodules",
+  ".gitmodules",
+];
+const NOT_CONTENT = [
+  "content/x.js",
+  "content/guias/x.ts",
+  "content/x.json",
+  "content/guias/x.mdx.js",
+  "data/generated/ptax.json",
+  "data/generated/x.yml",
+  "data/fallback/ptax.json",
+  "data/x.json",
+  "velite.config.ts",
+];
+
+for (const name of ["redator", "manutencao"]) {
+  test(`${name}: writes only posts, data/*.yml and .agent/`, () => {
+    const args = argv(String(claudeStep(load(name)).with?.claude_args));
+    const allow = list(flag(args, "--allowedTools"));
+    const deny = list(flag(args, "--disallowedTools"));
+    for (const rule of allow)
+      if (/^(Write|Edit)\(/.test(rule))
+        assert.match(
+          rule,
+          /^(Write|Edit)\((\.\/content\/\*\*\/\*\.mdx|\.\/data\/\*\.yml|\.\/\.agent\/\*\*)\)$/,
+          rule,
+        );
+    const allowed = (path: string) =>
+      allow.some(
+        (r) => pathMatches(r, "Edit", path) || pathMatches(r, "Write", path),
+      );
+    // Claude Code checks Edit rules for both tools, so an Edit deny is what
+    // blocks a path.
+    const denied = (path: string) =>
+      deny.some((r) => pathMatches(r, "Edit", path));
+    for (const path of MAY_WRITE) {
+      assert.ok(allowed(path), `${name}: may write ${path}`);
+      assert.ok(!denied(path), `${name}: ${path} is denied`);
+    }
+    for (const path of RUNS_CODE)
+      assert.ok(denied(path), `${name}: not denied: ${path}`);
+    for (const path of [...RUNS_CODE, ...NOT_CONTENT])
+      assert.ok(!allowed(path) || denied(path), `${name}: may write ${path}`);
+  });
+}
+
+const CD = [
+  "cd content",
+  "cd content && git status",
+  "cd .agent && npm run content:check",
+  "git status && cd content",
+  "pushd content; cd ..",
+  "true; cd data",
+];
+
+for (const name of Object.keys(AGENTS)) {
+  test(`${name}: cd is denied, and nested-repo files can't be written`, () => {
+    const deny = list(
+      flag(
+        argv(String(claudeStep(load(name)).with?.claude_args)),
+        "--disallowedTools",
+      ),
+    );
+    // The CLI splits compound commands and checks each part; checking the
+    // whole command and every `&&`/`;` part approximates that.
+    for (const cmd of CD) {
+      const parts = [cmd, ...cmd.split(/&&|;/).map((p) => p.trim())];
+      assert.ok(
+        parts.some((p) => deny.some((r) => matches(r, p))),
+        `${name}: not denied: ${cmd}`,
+      );
+    }
+    for (const path of RUNS_CODE)
+      assert.ok(
+        deny.some((r) => pathMatches(r, "Edit", path)),
+        `${name}: not denied: ${path}`,
+      );
+  });
+}
+
+test("settings.json denies the files that make git or npm run code", () => {
+  for (const path of RUNS_CODE)
+    assert.ok(
+      settingsDeny.some((r) => pathMatches(r, "Edit", path)),
+      `settings: not denied: ${path}`,
+    );
+  // cd stays allowed for people working locally; the CI sessions deny it.
+  assert.ok(!settingsDeny.includes("Bash(cd:*)"));
+});

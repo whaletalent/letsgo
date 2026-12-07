@@ -51,7 +51,19 @@
       "Read(//home/runner/work/_actions/**)",
       "Bash(*--output*)",
       "Bash(*--ext-diff*)",
-      "Bash(*--textconv*)"
+      "Bash(*--textconv*)",
+      "Write(**/.git/**)",
+      "Edit(**/.git/**)",
+      "Write(**/package.json)",
+      "Edit(**/package.json)",
+      "Write(**/.npmrc)",
+      "Edit(**/.npmrc)",
+      "Write(**/node_modules/**)",
+      "Edit(**/node_modules/**)",
+      "Write(**/.gitattributes)",
+      "Edit(**/.gitattributes)",
+      "Write(**/.gitmodules)",
+      "Edit(**/.gitmodules)"
     ]
   }
 }

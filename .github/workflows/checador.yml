@@ -1,10 +1,10 @@
 # Checador: fact-checks agent PRs (agent/* heads or PRs opened by the bot,
 # from branches of this repository only).
 #
-# SECURITY: this job holds secrets (the App key and the Claude token), so it
-# never checks out or runs the PR's code. It checks out the BASE revision:
-# the scripts, .claude/agents, .claude/settings.json and docs/editorial.md all
-# come from main. The PR is read only as data: its body through
+# SECURITY: this job holds a secret (the Claude token), so it never checks
+# out or runs the PR's code; the App key is used only in the publish job. It
+# checks out the BASE revision: the scripts, .claude/agents,
+# .claude/settings.json and docs/editorial.md all come from main. The PR is read only as data: its body through
 # `gh pr view --json body` (written to a file for fetch-sources and fenced for
 # the agent) and its diff through `gh pr diff` inside the agent. The agent's
 # token is read-only; it writes .agent/review.json, and the publish job posts
@@ -30,29 +30,20 @@ jobs:
     if: github.event.pull_request.head.repo.full_name == github.repository && (startsWith(github.head_ref, 'agent/') || github.event.pull_request.user.login == 'letsgo-bot[bot]') && !github.event.pull_request.draft
     runs-on: ubuntu-latest
     timeout-minutes: 30
+    # The agent's session and the steps around it use the workflow token,
+    # read-only here, so the App key never enters this job. Reading the PR
+    # (body and diff) needs only pull-requests: read.
+    permissions:
+      contents: read
+      pull-requests: read
     steps:
-      # Read-only: this is the token the agent's session gets (github_token), so
-      # nothing the agent runs can write to GitHub. Every write happens in the
-      # publish job, on another runner, with a token minted only there.
-      - name: Create the read-only App token
-        id: app-read
-        uses: actions/create-github-app-token@fee1f7d63c2ff003460e3d139729b119787bc349 # v2.2.2
-        with:
-          app-id: ${{ secrets.LETSGO_APP_ID }}
-          private-key: ${{ secrets.LETSGO_APP_PRIVATE_KEY }}
-          # This repository only, with only the permissions this step needs.
-          repositories: ${{ github.event.repository.name }}
-          permission-contents: read
-          permission-issues: read
-          permission-pull-requests: read
-
       # No credentials stay in .git/config; the publish job pushes with its own.
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           ref: ${{ github.event.pull_request.base.sha }}
           persist-credentials: false
 
-      - uses: actions/setup-node@v7
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version-file: .nvmrc
           cache: npm
@@ -60,7 +51,7 @@ jobs:
 
       - name: Read the PR body as data
         env:
-          GH_TOKEN: ${{ steps.app-read.outputs.token }}
+          GH_TOKEN: ${{ github.token }}
           PR: ${{ github.event.pull_request.number }}
         run: |
           set -euo pipefail
@@ -86,7 +77,7 @@ jobs:
       - name: Configure the bot identity
         id: identity
         env:
-          GH_TOKEN: ${{ steps.app-read.outputs.token }}
+          GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
           id="$(gh api '/users/letsgo-bot%5Bbot%5D' --jq .id)"
@@ -120,7 +111,7 @@ jobs:
           CLAUDE_CODE_SUBPROCESS_ENV_SCRUB: "1"
         with:
           claude_code_oauth_token: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
-          github_token: ${{ steps.app-read.outputs.token }}
+          github_token: ${{ github.token }}
           bot_id: ${{ steps.identity.outputs.id }}
           bot_name: letsgo-bot[bot]
           # Lets runs started by the bot through, and makes the action use a
@@ -193,6 +184,18 @@ jobs:
             --disallowedTools 'Bash(*--output*)'
             --disallowedTools 'Bash(*--ext-diff*)'
             --disallowedTools 'Bash(*--textconv*)'
+            --disallowedTools 'Write(**/.git/**)'
+            --disallowedTools 'Edit(**/.git/**)'
+            --disallowedTools 'Write(**/package.json)'
+            --disallowedTools 'Edit(**/package.json)'
+            --disallowedTools 'Write(**/.npmrc)'
+            --disallowedTools 'Edit(**/.npmrc)'
+            --disallowedTools 'Write(**/node_modules/**)'
+            --disallowedTools 'Edit(**/node_modules/**)'
+            --disallowedTools 'Write(**/.gitattributes)'
+            --disallowedTools 'Edit(**/.gitattributes)'
+            --disallowedTools 'Write(**/.gitmodules)'
+            --disallowedTools 'Edit(**/.gitmodules)'
             --disallowedTools 'Read(//tmp/**)'
             --disallowedTools 'Read(~/.*)'
             --disallowedTools 'Read(~/.*/**)'
@@ -230,6 +233,8 @@ jobs:
             --disallowedTools 'Bash(*|*)'
             --disallowedTools 'Bash(*$RUNNER_TEMP*)'
             --disallowedTools 'Bash(*$GITHUB_*)'
+            --disallowedTools 'Bash(cd:*)'
+            --disallowedTools 'Bash(*cd *)'
 
       - name: Usage summary
         if: always() && steps.claude.outcome != 'skipped'
@@ -260,6 +265,8 @@ jobs:
           path: ${{ runner.temp }}/agent-output
           retention-days: 1
           if-no-files-found: error
+          # A re-run of the job replaces the artifact instead of failing.
+          overwrite: true
 
   # A fresh runner: a trusted checkout of the base, the agent's output as
   # untrusted data in $RUNNER_TEMP, and the only write token of the run.
@@ -269,12 +276,12 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           ref: ${{ github.event.pull_request.base.sha }}
           persist-credentials: false
 
-      - uses: actions/setup-node@v7
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version-file: .nvmrc
           cache: npm
