@@ -12,6 +12,7 @@ export default function sitemap(): MetadataRoute.Sitemap {
     { url: siteUrl("/blog/") },
     { url: siteUrl("/ferramentas/") },
     { url: siteUrl("/destinos/") },
+    { url: siteUrl("/bastidores/") },
     { url: siteUrl("/sobre/") },
     ...Object.keys(PILLARS).map((slug) => ({
       url: siteUrl(`/temas/${slug}/`),

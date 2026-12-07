@@ -4,7 +4,10 @@ const port = 4173;
 const distDir = ".next-e2e";
 // Fixture content (copies of the seeds plus test-only posts), compiled to its
 // own dir so the `.velite` that `npm test` and `npm run dev` use is untouched.
-const content = "VELITE_ROOT=test/fixtures/e2e-content VELITE_OUT=.velite-e2e";
+// LETSGO_OFFLINE=1 keeps the build off the network: the Bastidores page then
+// renders without GitHub data.
+const content =
+  "VELITE_ROOT=test/fixtures/e2e-content VELITE_OUT=.velite-e2e LETSGO_OFFLINE=1";
 
 export default defineConfig({
   testDir: "test/e2e",

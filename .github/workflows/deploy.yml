@@ -7,6 +7,8 @@ on:
 
 permissions:
   contents: read
+  pull-requests: read
+  issues: read
   pages: write
   id-token: write
 
@@ -55,6 +57,9 @@ jobs:
           # "/<project>" on the default github.io URL, empty on a custom domain.
           # Read by next.config.ts.
           NEXT_PUBLIC_BASE_PATH: ${{ steps.pages.outputs.base_path }}
+          # Read-only token for the Bastidores page: it lists recent PRs and
+          # open pitches at build time. Without it the page still builds.
+          GITHUB_TOKEN: ${{ github.token }}
       - uses: actions/upload-pages-artifact@v5
         with:
           path: out

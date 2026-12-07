@@ -67,7 +67,7 @@ const STEPS: Step[] = [
   },
   {
     who: "Script",
-    what: "Confere o SEO sem IA",
+    what: "SEO conferido por script",
     detail:
       "Um script no CI mede título e descrição, confere o slug e testa cada link interno. Se algo falha, o redator corrige antes de o pull request seguir.",
     tag: "CI · seo",

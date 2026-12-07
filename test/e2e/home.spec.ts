@@ -86,7 +86,7 @@ test("pipeline step buttons switch the detail card", async ({ page }) => {
   await buttons.nth(4).click();
   await expect(buttons.nth(4)).toHaveAttribute("aria-pressed", "true");
   await expect(buttons.first()).toHaveAttribute("aria-pressed", "false");
-  await expect(detail).toContainText("Confere o SEO sem IA");
+  await expect(detail).toContainText("SEO conferido por script");
   await buttons.nth(5).click();
   await expect(detail).toContainText("merged");
 });
