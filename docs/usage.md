@@ -6,7 +6,7 @@ plan usage, not money. This file holds the measured numbers. The Bastidores page
 columns exactly as they are, with whole numbers only.
 
 **Not measured yet.** The owner fills this in after the dry run, following
-sections 4 and 5 of [`runbook.md`](runbook.md). Until a row with numbers exists,
+steps 3 and 5 of section 4 of [`runbook.md`](runbook.md). Until a row with numbers exists,
 Bastidores shows "Ainda não medido".
 
 | Agente | Execuções | Tokens de entrada | Tokens de saída | Por artigo |

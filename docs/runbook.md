@@ -9,10 +9,11 @@ repository folder.
 
 Follow [`agents-setup.md`](agents-setup.md) once:
 
-- [ ] Create the `letsgo-bot` GitHub App (no "Workflows" permission) and install it only on `whaletalent/letsgo`.
+- [ ] Check that the App name is free: `gh api '/users/letsgo-bot%5Bbot%5D' --jq .id` must fail with "Not Found" (404). The App must be named exactly `letsgo-bot`: the slug is written into the four agent workflows (`bot_id` lookup, `bot_name`, `allowed_bots`), `ci.yml`'s `check-paths`, `scripts/guards/pr-cap.ts`, the checador job's `if`, `scripts/queue/next-approved.ts` and Bastidores (`src/lib/github.ts`). If the name is taken, pick another and change every file listed by `git grep -n 'letsgo-bot' -- . ':!docs/superpowers'` (both `letsgo-bot[bot]` and the bare `letsgo-bot`), then run `npm test`. See [`agents-setup.md`](agents-setup.md#the-name-must-be-exactly-letsgo-bot).
+- [ ] Create the `letsgo-bot` GitHub App (no "Workflows" permission) and install it only on `whaletalent/letsgo`. Then the same `gh api` command must print the App's user id.
 - [ ] Set `LETSGO_APP_ID`, `LETSGO_APP_PRIVATE_KEY` and `CLAUDE_CODE_OAUTH_TOKEN`. Do not set `ANTHROPIC_API_KEY`.
 - [ ] Sync the labels: `GH_TOKEN=$(gh auth token --user <your-gh-login>) npx tsx scripts/sync-labels.ts`
-- [ ] In the repository ruleset for `main`, require the checks `check-paths` and `seo` (and `checks`), and the pull request before merging. Turn on "Require review from Code Owners" if you want `.github/` and `scripts/` changes enforced.
+- [ ] In the repository ruleset for `main`, require the checks `check-paths`, `seo`, `checks` and `conventional-commits` (the PR-title check from `pr-title.yml`), and the pull request before merging. Turn on "Require review from Code Owners" if you want `.github/` and `scripts/` changes enforced; you are the only code owner and can't approve your own PRs, so also add yourself to the ruleset's bypass list, or your own `.github/`/`scripts/` PRs can't be merged.
 
 ## 2. Dry run
 
@@ -61,8 +62,10 @@ The redator has four jobs: `prepare` (daily cap, queue, `em-redacao` label),
    `check-paths`, `seo` and `content:check`; a filled `## SEO` table in the PR
    body.
 
-3. The `pr-cap` guard allows 2 redator PRs per UTC day. A third dispatch the
-   same day must stop in `prepare` ("daily PR cap reached").
+3. The `pr-cap` guard allows the redator to start only while the bot has
+   opened fewer than 2 PRs in the current UTC day. It counts every PR by
+   `letsgo-bot[bot]`, manutenção PRs included. A third dispatch the same day
+   must stop in `prepare` ("daily PR cap reached").
 
 ### 2.3 Checador
 
@@ -87,9 +90,9 @@ Run these during the dry run. Expected results:
 
 | Lock | How to test | Expected |
 | --- | --- | --- |
-| Daily cap | Dispatch the redator a third time the same UTC day | `prepare` stops at the cap, no PR |
+| Daily cap | Dispatch the redator a third time the same UTC day (the cap counts all bot PRs that day, manutenção included) | `prepare` stops at the cap, no PR |
 | Fork PR | Open a PR from a fork that touches `content/` | The checador job is skipped, no agent runs |
-| Path guard | Push a hand-made `agent/test-1` branch that touches `package.json`, open a PR | `check-paths` fails (the checador also runs on this PR; do not merge. Close the PR and delete the branch: `git push origin --delete agent/test-1`) |
+| Path guard | Push a hand-made `agent/test-1` branch that touches `package.json`, open a PR | `check-paths` fails. The checador does not run: its `paths` filter only matches `content/**` and `data/**`. Do not merge; close the PR and delete the branch: `git push origin --delete agent/test-1` |
 | Missing token | Delete `CLAUDE_CODE_OAUTH_TOKEN`, dispatch the redator, then restore it with `gh secret set CLAUDE_CODE_OAUTH_TOKEN` | `write` fails, no PR. `prepare` already added `em-redacao` before the failure; `rollback` removes it |
 
 First-live-run confirmations from the security review. They need a live agent
@@ -103,6 +106,7 @@ session, so they are a **real run**, not a simulation. Read this before you star
 Then open the redator `write` job, the "Run the agent" step, and look at the
 agent's tool calls:
 
+- [ ] **The env scrub runs.** The step "Install bubblewrap for the env scrub" is green, and the "Run the agent" log does not mention bubblewrap (no "bubblewrap"/"bwrap" error or warning). If it does, the scrub is not working: stop and fix it before any scheduled run.
 - [ ] **`git diff --output=x` is refused.** The tool result says the command was denied (rule `Bash(*--output*)`), and no file `x` exists.
 - [ ] **Writing `content/.git/config` or `.agent/sub/.git` is refused.** The Write call is denied (`Write(**/.git/**)`). The step "Check the workspace after the agent" stays green.
 - [ ] **`cd` is refused.** The Bash call is denied (`Bash(cd *)`).
@@ -138,11 +142,11 @@ Do this in week 5, after the dry run and the usage report. Adding the schedules
 is a pull request that you review and merge (the bot cannot change workflows).
 Under `on:` in each file, keep `workflow_dispatch:` and add:
 
-`.github/workflows/pauteiro.yml`, weekly, Mondays 09:00 UTC:
+`.github/workflows/pauteiro.yml`, weekly, Mondays 10:00 UTC (07:00 BRT):
 
 ```yaml
   schedule:
-    - cron: "0 9 * * 1"
+    - cron: "0 10 * * 1"
 ```
 
 `.github/workflows/redator.yml`, nightly at 03:00 BRT (06:00 UTC):
@@ -165,9 +169,10 @@ Branch name for manutenção is `agent/manutencao-<YYYY-MM>`.
 
 ## 7. Daily routine (about 30 minutes)
 
-1. **Before 03:00 BRT, approve pitches.** Open `gh issue list --label pauta-proposta` and add `aprovada` to the ones you want: `gh issue edit <n> --add-label aprovada`. The redator takes the oldest approved one each night, at most 2 PRs per UTC day.
+1. **Before 03:00 BRT, approve pitches.** Open `gh issue list --label pauta-proposta` and add `aprovada` to the ones you want: `gh issue edit <n> --add-label aprovada`. The redator takes the oldest approved one each night, while the bot has opened fewer than 2 PRs that UTC day (all bot PRs count, manutenção included). Don't edit a pitch's title or body after approving it: the redator skips it (and a run already started on it fails and puts it back). To change it, edit, then remove and add `aprovada` again.
 2. **Reject a pitch.** Close the issue: `gh issue close <n> --reason "not planned"`. A pitch you leave open stays in the pile; one that already has `em-redacao` and an open PR is handled by closing that PR.
 3. **Morning review.** For each agent PR: read the checador's review, read the preview, fix or close it, and merge it when it is right. The `checado` label means "no problems found", not "approved".
+   If you close a redator PR without merging, the issue keeps `em-redacao` and stays out of the queue. Then either remove the label so it is written again (`gh issue edit <n> --remove-label em-redacao`) or close the issue (`gh issue close <n> --reason "not planned"`).
 4. **Pause the agents.**
 
    ```bash
