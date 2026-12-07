@@ -131,9 +131,11 @@ test.describe("reduced motion", () => {
   });
 });
 
+// The plane is drawn twice, behind and in front of the photo, each clipped to
+// its half of the orbit.
 test("the orbit plane animates by default", async ({ page }) => {
   await page.goto("/");
-  await expect(page.locator("animateMotion")).toHaveCount(1);
+  await expect(page.locator("#topo animateMotion")).toHaveCount(2);
 });
 
 test("Compensa reads pt-BR decimals instead of mangling them", async ({

@@ -63,10 +63,57 @@ export function agentIcon(name: string): Illustration | undefined {
   return AGENT_ICONS[name];
 }
 
+// Round pictures that trail the pointer over the home pillar list.
+const PILLAR_IMAGES: Record<string, Illustration> = {
+  milhas: {
+    src: "/ilustracoes/pilar-milhas.jpg",
+    alt: "Passaporte, cartão de embarque e um avião de papel sobre linho",
+  },
+  cartoes: {
+    src: "/ilustracoes/pilar-cartoes.jpg",
+    alt: "Dois cartões lisos e algumas moedas sobre uma mesa de madeira",
+  },
+  passagens: {
+    src: "/ilustracoes/pilar-passagens.jpg",
+    alt: "Asa do avião vista da janela, acima das nuvens",
+  },
+  hospedagem: {
+    src: "/ilustracoes/pilar-hospedagem.jpg",
+    alt: "Quarto simples de pousada com lençóis brancos e plantas na janela",
+  },
+  destinos: {
+    src: "/ilustracoes/pilar-destinos.jpg",
+    alt: "Mapa de papel aberto com uma bússola e uma xícara de café",
+  },
+  datas: {
+    src: "/ilustracoes/pilar-datas.jpg",
+    alt: "Calendário de parede com dias circulados em vermelho",
+  },
+  tendencias: {
+    src: "/ilustracoes/pilar-tendencias.jpg",
+    alt: "Saguão de aeroporto com janelas grandes e viajantes passando",
+  },
+  noticias: {
+    src: "/ilustracoes/pilar-noticias.jpg",
+    alt: "Jornal dobrado e uma xícara de café numa mesa de café",
+  },
+};
+
+export function pillarImage(slug: string): Illustration | undefined {
+  return PILLAR_IMAGES[slug];
+}
+
+export const TRAVELER: Illustration = {
+  src: "/ilustracoes/viajante.jpg",
+  alt: "Viajante com mochila",
+};
+
 export function illustrationFiles(): string[] {
   return [
     ...Object.values(POST_COVERS),
     ...Object.values(ABOUT),
     ...Object.values(AGENT_ICONS),
+    ...Object.values(PILLAR_IMAGES),
+    TRAVELER,
   ].map((i) => i.src);
 }

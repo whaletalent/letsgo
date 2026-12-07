@@ -3,6 +3,8 @@ import { CompensaCard } from "@/components/home/CompensaCard";
 import { Hero } from "@/components/home/Hero";
 import { HolidaysRail } from "@/components/home/HolidaysRail";
 import { Pillars } from "@/components/home/Pillars";
+import { PromoRail } from "@/components/home/PromoRail";
+import { SAMPLE_PROMOS } from "@/lib/promo-sample";
 import { Pipeline } from "@/components/home/Pipeline";
 import { RssBlock } from "@/components/home/RssBlock";
 import { SectionHead, WRAP } from "@/components/home/SectionHead";
@@ -21,6 +23,9 @@ export default function Home() {
   return (
     <main>
       <Hero lisbon={lisbon ?? null} />
+      {process.env.NODE_ENV === "development" ? (
+        <PromoRail promos={SAMPLE_PROMOS} checkedAt="2026-12-07" />
+      ) : null}
       <CompensaCard />
       <BudgetExplorer destinations={destinations} />
       <Pillars pillars={pillars} />

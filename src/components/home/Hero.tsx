@@ -3,8 +3,9 @@
 import { useEffect, useState } from "react";
 import { useCity } from "@/components/city/CityProvider";
 import { Chip } from "@/components/Chip";
-import { CityImage } from "@/components/CityImage";
-import { formatDate, formatMiles } from "@/lib/format";
+import { cityPhoto } from "@/lib/photos";
+import { TRAVELER } from "@/lib/illustrations";
+import { formatDate, formatMiles, withBase } from "@/lib/format";
 import { estimateLabel } from "@/lib/honesty";
 import Link from "next/link";
 
@@ -29,6 +30,41 @@ function usePrefersReducedMotion(): boolean {
   return reduced;
 }
 
+// The dashed orbit and the plane flying along it. Drawn twice by the hero,
+// once behind the photo and once in front, each clipped to its half.
+function Orbit({ reduced }: { reduced: boolean }) {
+  return (
+    <>
+      <ellipse
+        cx="300"
+        cy="300"
+        rx="318"
+        ry="170"
+        fill="none"
+        stroke="#F2603F"
+        strokeWidth="1.4"
+        strokeDasharray="2 7"
+      />
+      <g transform={reduced ? "translate(300 470)" : undefined}>
+        {/* The letsGo plane; its nose points up-left in the source,
+            so it is turned to face +x, the direction of travel. */}
+        <g transform="rotate(150) scale(0.5) translate(-67.5 -45)">
+          <path d={PLANE_BODY} fill="#00BCA9" fillRule="evenodd" />
+          <path d={PLANE_WING} fill="#00BCA9" />
+        </g>
+        {reduced ? null : (
+          <animateMotion
+            dur="16s"
+            repeatCount="indefinite"
+            rotate="auto"
+            path={ORBIT}
+          />
+        )}
+      </g>
+    </>
+  );
+}
+
 export function Hero({
   lisbon,
 }: {
@@ -41,6 +77,7 @@ export function Hero({
   const { city, cities, setCity } = useCity();
   const reduced = usePrefersReducedMotion();
   const miles = lisbon?.milesFrom[city.iata];
+  const photo = cityPhoto("lisboa");
 
   return (
     <section
@@ -117,48 +154,54 @@ export function Hero({
         style={{ animationDelay: "200ms" }}
       >
         <div className="relative aspect-square w-[min(100%,600px)]">
-          <CityImage
-            slug="lisboa"
-            name="Lisboa"
-            ratio="1/1"
-            round
-            eager
-            className="absolute inset-[8%]"
-          />
+          {/* Photo and orbit share one SVG, so the plane can pass behind
+              the photo on the far half of the orbit and in front of it on
+              the near half, like a moon around a planet. Both halves run
+              the same animateMotion on one timeline, so they stay in step. */}
           <svg
             viewBox="0 0 600 600"
+            role="img"
+            aria-label={photo?.alt ?? "Lisboa"}
             className="absolute inset-0 size-full overflow-visible"
-            aria-hidden="true"
           >
-            <g transform="rotate(-24 300 300)">
-              <ellipse
-                cx="300"
-                cy="300"
-                rx="318"
-                ry="170"
-                fill="none"
-                stroke="#F2603F"
-                strokeWidth="1.4"
-                strokeDasharray="2 7"
+            <defs>
+              <clipPath id="hero-photo">
+                <circle cx="300" cy="300" r="252" />
+              </clipPath>
+              {/* In the orbit's own (tilted) frame: y < 300 is the far half. */}
+              <clipPath id="orbit-far">
+                <rect x="-200" y="-200" width="1000" height="500" />
+              </clipPath>
+              <clipPath id="orbit-near">
+                <rect x="-200" y="300" width="1000" height="500" />
+              </clipPath>
+            </defs>
+            <g transform="rotate(-24 300 300)" clipPath="url(#orbit-far)">
+              <Orbit reduced={reduced} />
+            </g>
+            <circle cx="300" cy="300" r="252" fill="#E2ECE8" />
+            {photo ? (
+              <image
+                href={withBase(photo.src)}
+                x="48"
+                y="48"
+                width="504"
+                height="504"
+                preserveAspectRatio="xMidYMid slice"
+                clipPath="url(#hero-photo)"
               />
-              <g transform={reduced ? "translate(618 300)" : undefined}>
-                {/* The letsGo plane; its nose points up-left in the source,
-                    so it is turned to face +x, the direction of travel. */}
-                <g transform="rotate(150) scale(0.5) translate(-67.5 -45)">
-                  <path d={PLANE_BODY} fill="#00BCA9" fillRule="evenodd" />
-                  <path d={PLANE_WING} fill="#00BCA9" />
-                </g>
-                {reduced ? null : (
-                  <animateMotion
-                    dur="16s"
-                    repeatCount="indefinite"
-                    rotate="auto"
-                    path={ORBIT}
-                  />
-                )}
-              </g>
+            ) : null}
+            <g transform="rotate(-24 300 300)" clipPath="url(#orbit-near)">
+              <Orbit reduced={reduced} />
             </g>
           </svg>
+          <div className="absolute bottom-[2%] left-[-2%] aspect-square w-[32%] overflow-hidden rounded-full border-[6px] border-paper bg-mint shadow-[0_18px_40px_-18px_rgba(16,32,31,0.35)]">
+            <img
+              src={withBase(TRAVELER.src)}
+              alt={TRAVELER.alt}
+              className="size-full object-cover"
+            />
+          </div>
           {miles ? (
             <div className="glass absolute top-[6%] right-[-2%] min-w-[200px] rounded-[22px] border border-white/60 p-4 shadow-[0_18px_40px_-18px_rgba(16,32,31,0.35)]">
               <div className="mono flex items-center gap-2 text-xs text-muted">
