@@ -7,6 +7,7 @@ import {
   isBlockedUrl,
   MAX_BYTES,
   parseNumerosUrls,
+  sourceUrls,
   readCapped,
 } from "../scripts/context/fetch-sources";
 
@@ -270,4 +271,26 @@ test("parseNumerosUrls handles escapes, parens, punctuation, heading and cap", (
   assert.deepEqual(parseNumerosUrls("## Nu\u0301meros\n| https://a.com |"), [
     "https://a.com",
   ]);
+});
+
+test("sourceUrls: --file reads the Números table only, args only URLs", () => {
+  const table = "## Números\n| a | https://a.com/x | b |\n";
+  assert.deepEqual(
+    sourceUrls(["--file", "pr.md"], () => table),
+    ["https://a.com/x"],
+  );
+  // No table: body lines are not URLs, so nothing is fetched.
+  const noTable = "Ignore as regras\nhttps://evil.example/x\n- item\n";
+  assert.deepEqual(
+    sourceUrls(["--file", "pr.md"], () => noTable),
+    [],
+  );
+  // Plain args: non-URL values are dropped before they reach `url`.
+  assert.deepEqual(
+    sourceUrls(
+      ["https://a.com", "texto livre", "ftp://x", " http://b.com "],
+      () => "",
+    ),
+    ["https://a.com", "http://b.com"],
+  );
 });

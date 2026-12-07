@@ -15,6 +15,7 @@ import {
   parseOutput,
   pitchesSchema,
   publish,
+  redatorPrSchema,
   PublishError,
   reviewSchema,
   titleSchema,
@@ -339,6 +340,10 @@ test("branch names: only agent/<n>-<slug> and agent/manutencao-YYYY-MM", () => {
     `agent/12-${"a".repeat(61)}`,
     "main",
     "agent/12-x/y",
+    "agent/12--x",
+    "agent/12-x--y",
+    "agent/12-x-",
+    "agent/12--",
   ])
     assert.throws(() => checkBranchName("redator", bad, 12), PublishError, bad);
   // Only the current UTC month.
@@ -662,4 +667,23 @@ test("publish.ts runs with plain node and fails closed on bad input", () => {
     run.stderr,
     /publish pauteiro: validation failed: pitches\.json/,
   );
+});
+
+test("slugs are lowercase words joined by single hyphens", () => {
+  const parse = (slug: string) =>
+    redatorPrSchema.safeParse({ slug, body: "b", draft: false }).success;
+  for (const ok of ["x", "como-juntar-milhas", "lisboa-2027", "a".repeat(60)])
+    assert.ok(parse(ok), ok);
+  for (const bad of [
+    "",
+    "-x",
+    "x-",
+    "x--y",
+    "--",
+    "-",
+    "Como",
+    "x_y",
+    "a".repeat(61),
+  ])
+    assert.ok(!parse(bad), bad);
 });

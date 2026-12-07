@@ -36,7 +36,7 @@ Issue #n already has the `em-redacao` label. Never add or remove `aprovada`, `pa
 
 To look at your work, use only these exact git commands, with no extra arguments: `git status`, `git diff`, `git diff --stat`, `git diff --name-only`, `git log --oneline -20`. Any other form is refused.
 
-1. `git checkout -b agent/<n>-<slug>`, where `<slug>` is the post's slug: lowercase ascii letters, digits and `-`, at most 60 characters.
+1. `git checkout -b agent/<n>-<slug>`, where `<slug>` is the post's slug: lowercase ascii words (letters and digits) joined by single `-` (no `-` at the start or end, no `--`), at most 60 characters.
 2. Check every number on its official source with WebFetch. A number you can't source stays out of the text.
 3. Write one file, `content/guias/<slug>.mdx` or `content/noticias/<slug>.mdx`, with valid frontmatter: set `level`, `cidades`, `sources` with `checkedAt`; leave out `process` and `draft`.
 4. Do the SEO: title 30–60 characters with the main query, description 120–160 characters answering the question, short ascii kebab slug, a first paragraph of plain text that contains the main query, H2s as reader questions, at least 2 links to existing posts or tools with descriptive anchors, alt text on every image slot.

@@ -67,7 +67,10 @@ const bodySchema = (max: number) =>
     .max(max)
     .refine((b) => !hasControl(b, "\t\n\r"), "control characters in body");
 
-const SLUG = /^[a-z0-9-]{1,60}$/;
+// Lowercase words joined by single hyphens, at most 60 characters: no
+// leading, trailing or doubled hyphen.
+const SLUG_PATTERN = "(?=[a-z0-9-]{1,60}$)[a-z0-9]+(?:-[a-z0-9]+)*";
+const SLUG = new RegExp(`^${SLUG_PATTERN}$`);
 
 export const pitchesSchema = z
   .array(z.object({ title: titleSchema, body: bodySchema(10_000) }))
@@ -143,7 +146,7 @@ export function checkBranchName(
 ): void {
   const re =
     agent === "redator"
-      ? new RegExp(`^agent/${issue}-[a-z0-9-]{1,60}$`)
+      ? new RegExp(`^agent/${issue}-${SLUG_PATTERN}$`)
       : new RegExp(`^agent/manutencao-${currentMonth(now)}$`);
   if (agent === "redator" && !Number.isInteger(issue))
     throw new PublishError("ISSUE missing");

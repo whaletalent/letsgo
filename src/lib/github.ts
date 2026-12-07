@@ -70,7 +70,8 @@ function title(value: unknown): string {
 
 function author(user: unknown): PullRequest["author"] {
   const login = isObj(user) ? user.login : undefined;
-  if (login === "letsgo-bot") return "letsgo-bot";
+  // The App's login. A user account called "letsgo-bot" is not the App.
+  if (login === "letsgo-bot[bot]") return "letsgo-bot";
   if (login === "whaletalent") return "whaletalent";
   // Other bots (Dependabot and the like): never show their login.
   if (

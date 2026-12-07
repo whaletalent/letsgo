@@ -268,22 +268,24 @@ export function parseNumerosUrls(prBody: string): string[] {
   return urls;
 }
 
+// The URLs to fetch. `--file <path>`: the PR body, and only the URLs in its
+// `## Números` table (no table, nothing to fetch). Otherwise the args, keeping
+// only http(s) URLs, so no other text ends up in a `url` field.
+export function sourceUrls(
+  args: string[],
+  readFile: (path: string) => string,
+): string[] {
+  if (args[0] === "--file") return parseNumerosUrls(readFile(args[1]));
+  return args
+    .map((a) => a.trim())
+    .filter((a) => /^https?:\/\/\S+$/i.test(a))
+    .slice(0, MAX_URLS);
+}
+
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
-  // Args are URLs, or `--file <path>` with a PR body (table) or one URL per line.
-  const args = process.argv.slice(2);
-  let urls: string[];
-  if (args[0] === "--file") {
-    const text = readFileSync(args[1], "utf8");
-    const fromTable = parseNumerosUrls(text);
-    urls = fromTable.length
-      ? fromTable
-      : text
-          .split(/\r?\n/)
-          .map((l) => l.trim())
-          .filter(Boolean);
-  } else {
-    urls = args;
-  }
+  const urls = sourceUrls(process.argv.slice(2), (path) =>
+    readFileSync(path, "utf8"),
+  );
   const results = await fetchSources(urls, realGet);
   mkdirSync(".agent", { recursive: true });
   writeFileSync(".agent/sources.json", `${JSON.stringify(results, null, 2)}\n`);

@@ -20,7 +20,7 @@ const pr = (over: Record<string, unknown> = {}) => ({
   title: "guia: Lisboa",
   state: "closed",
   merged_at: null,
-  user: { login: "letsgo-bot" },
+  user: { login: "letsgo-bot[bot]", type: "Bot" },
   html_url: "https://github.com/whaletalent/letsgo/pull/7",
   ...over,
 });
@@ -59,7 +59,9 @@ test("HTTP 403, a network error and a bad payload give []", async () => {
 test("authors are reduced to letsgo-bot, whaletalent or leitor", async () => {
   const prs = await getRecentPRs(
     ok([
-      pr({ number: 4, user: { login: "letsgo-bot" } }),
+      pr({ number: 4, user: { login: "letsgo-bot[bot]", type: "Bot" } }),
+      // A user account named like the App is not the App.
+      pr({ number: 8, user: { login: "letsgo-bot", type: "User" } }),
       pr({ number: 3, user: { login: "whaletalent" } }),
       pr({ number: 2, user: { login: "some-stranger" } }),
       pr({ number: 1, user: null }),
@@ -71,7 +73,16 @@ test("authors are reduced to letsgo-bot, whaletalent or leitor", async () => {
   );
   assert.deepEqual(
     prs.map((p) => p.author),
-    ["letsgo-bot", "whaletalent", "leitor", "leitor", "bot", "bot", "bot"],
+    [
+      "letsgo-bot",
+      "leitor",
+      "whaletalent",
+      "leitor",
+      "leitor",
+      "bot",
+      "bot",
+      "bot",
+    ],
   );
 });
 
