@@ -15,6 +15,7 @@ import {
   parseOutput,
   pitchesSchema,
   publish,
+  coverPromptSchema,
   redatorPrSchema,
   PublishError,
   reviewSchema,
@@ -686,4 +687,34 @@ test("slugs are lowercase words joined by single hyphens", () => {
     "a".repeat(61),
   ])
     assert.ok(!parse(bad), bad);
+});
+
+const COVER = {
+  prompt: "A still life of a passport, a map and a cup of coffee in warm light",
+  alt: "Passaporte, mapa e xícara de café sobre uma mesa ao sol",
+};
+const parseCover = (cover: unknown) =>
+  redatorPrSchema.safeParse({ slug: "x", body: "b", draft: false, cover })
+    .success;
+
+test("redator pr.json accepts a valid cover and no cover", () => {
+  assert.ok(parseCover(COVER));
+  assert.ok(parseCover(undefined));
+  const raw = JSON.stringify({ slug: "x", body: "b", draft: false });
+  assert.equal(parseOutput(redatorPrSchema, raw, "pr.json").cover, undefined);
+});
+
+test("redator cover refuses unsafe prompts and bad alt", () => {
+  assert.ok(!parseCover({ ...COVER, prompt: `${COVER.prompt} https://x.io` }));
+  assert.ok(!parseCover({ ...COVER, prompt: `${COVER.prompt} HTTP` }));
+  assert.ok(!parseCover({ ...COVER, prompt: `${COVER.prompt} a@b` }));
+  assert.ok(!parseCover({ ...COVER, prompt: `${COVER.prompt}\nmore` }));
+  assert.ok(!parseCover({ ...COVER, prompt: `${COVER.prompt}\rmore` }));
+  assert.ok(!parseCover({ ...COVER, prompt: "a".repeat(401) }));
+  assert.ok(!parseCover({ ...COVER, prompt: "a".repeat(9) }));
+  assert.ok(parseCover({ ...COVER, prompt: "a".repeat(400) }));
+  assert.ok(!parseCover({ ...COVER, alt: "a".repeat(9) }));
+  assert.ok(!parseCover({ ...COVER, alt: "a".repeat(161) }));
+  assert.ok(!parseCover({ ...COVER, extra: 1 }));
+  assert.ok(coverPromptSchema.safeParse(COVER.prompt).success);
 });

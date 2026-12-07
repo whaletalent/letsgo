@@ -38,7 +38,7 @@ To look at your work, use only these exact git commands, with no extra arguments
 
 1. `git checkout -b agent/<n>-<slug>`, where `<slug>` is the post's slug: lowercase ascii words (letters and digits) joined by single `-` (no `-` at the start or end, no `--`), at most 60 characters.
 2. Check every number on its official source with WebFetch. A number you can't source stays out of the text.
-3. Write one file, `content/guias/<slug>.mdx` or `content/noticias/<slug>.mdx`, with valid frontmatter: set `level`, `cidades`, `sources` with `checkedAt`; leave out `process` and `draft`.
+3. Write one file, `content/guias/<slug>.mdx` or `content/noticias/<slug>.mdx`, with valid frontmatter: set `level`, `cidades`, `sources` with `checkedAt` and `coverAlt` (see Cover); leave out `process` and `draft`.
 4. Do the SEO: title 30–60 characters with the main query, description 120–160 characters answering the question, short ascii kebab slug, a first paragraph of plain text that contains the main query, H2s as reader questions, at least 2 links to existing posts or tools with descriptive anchors, alt text on every image slot.
 5. Edit `data/` only to fix or refresh an item with its source and `checkedAt`. Never touch `data/generated/`.
 6. Run `npm run content:check`. Fix and rerun until clean, at most 3 tries.
@@ -50,11 +50,17 @@ To look at your work, use only these exact git commands, with no extra arguments
 Write `.agent/pr.json` with the Write tool:
 
 ```json
-{ "slug": "<slug>", "body": "<corpo em Markdown>", "draft": false }
+{
+  "slug": "<slug>",
+  "body": "<corpo em Markdown>",
+  "draft": false,
+  "cover": { "prompt": "<English scene>", "alt": "<alt em pt-BR>" }
+}
 ```
 
 - `slug` is the same slug as the branch `agent/<n>-<slug>`. The PR title is set for you: `feat(content): <slug>`.
 - `draft` is `true` only when `content:check` still fails after 3 tries; then list the failures in the body.
+- `cover` is the cover image brief; the image is generated after you finish, outside this job. See Cover below.
 - `body` is Markdown in this shape (in JSON, line breaks are `\n`):
 
 ```markdown
@@ -77,6 +83,18 @@ Closes #<n>
 Every number in the text and in changed `data/` has a row, with the exact excerpt from the source. Close only issue #n.
 
 The publish job refuses, and publishes nothing, when the branch changes anything outside `content/` and `data/` (or in `data/generated/`), when it doesn't start from the checked-out commit, or when the file doesn't match.
+
+## Cover
+
+Every post gets a generated cover. You only write its brief, in `cover` of `.agent/pr.json`:
+
+- `cover.prompt`: English, 10–400 characters, one line. Describe a still-life or landscape scene about the post's subject: objects, places, light. Never text or letters, logos, brands, or people's faces (hands or distant figures with no face are fine). No URLs and no `@`.
+- `cover.alt`: pt-BR, 10–160 characters. Describes the image for a screen-reader user.
+- Write the alt identically in the post's `coverAlt` frontmatter and in `cover.alt`.
+
+Example prompt: `A still life of a passport, a folded paper map and a cup of coffee on a wooden table, warm morning light`
+
+Example alt: `Passaporte, mapa dobrado e xícara de café sobre uma mesa de madeira ao sol da manhã`
 
 ## Never
 

@@ -79,10 +79,25 @@ export const issueSchema = z.object({
   title: titleSchema,
   body: bodySchema(10_000),
 });
+// The cover prompt goes to an image model: one line, no URL, no handle.
+export const coverPromptSchema = z
+  .string()
+  .min(10)
+  .max(400)
+  .refine((p) => !/http/i.test(p), "prompt has a URL")
+  .refine((p) => !p.includes("@"), "prompt has @")
+  .refine((p) => !/[\r\n]/.test(p), "prompt has a line break");
 export const redatorPrSchema = z.object({
   slug: z.string().regex(SLUG),
   body: bodySchema(30_000),
   draft: z.boolean(),
+  cover: z
+    .object({
+      prompt: coverPromptSchema,
+      alt: z.string().min(10).max(160),
+    })
+    .strict()
+    .optional(),
 });
 export const manutencaoPrSchema = z.object({
   body: bodySchema(30_000),
