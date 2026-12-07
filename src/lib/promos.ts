@@ -6,13 +6,12 @@ import { join } from "node:path";
 import { z } from "zod";
 
 // A real calendar date: parsed as UTC and formatted back, it must match.
-const isoDate = z
-  .string()
-  .regex(/^\d{4}-\d{2}-\d{2}$/)
-  .refine((d) => {
-    const t = Date.parse(`${d}T00:00:00Z`);
-    return !Number.isNaN(t) && new Date(t).toISOString().slice(0, 10) === d;
-  }, "not a real calendar date");
+const isRealDate = (d: string) => {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(d)) return false;
+  const t = Date.parse(`${d}T00:00:00Z`);
+  return !Number.isNaN(t) && new Date(t).toISOString().slice(0, 10) === d;
+};
+const isoDate = z.string().refine(isRealDate, "not a real calendar date");
 
 export const promoSchema = z
   .object({
@@ -77,4 +76,25 @@ export function generatedDir(): string {
   return (
     process.env.LETSGO_GENERATED_DIR || join(process.cwd(), "data", "generated")
   );
+}
+
+/**
+ * The date the site is built on, `YYYY-MM-DD` UTC. `LETSGO_TODAY` overrides
+ * it (test-only, so the e2e fixture never goes stale); an invalid value
+ * throws instead of falling back.
+ */
+export function buildDate(
+  env: Record<string, string | undefined> = process.env,
+  now: Date = new Date(),
+): string {
+  const forced = env.LETSGO_TODAY;
+  if (forced) {
+    if (!isRealDate(forced)) {
+      throw new Error(
+        `LETSGO_TODAY must be a YYYY-MM-DD date, got "${forced}"`,
+      );
+    }
+    return forced;
+  }
+  return now.toISOString().slice(0, 10);
 }

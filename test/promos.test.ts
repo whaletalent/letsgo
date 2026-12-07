@@ -3,7 +3,12 @@ import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
-import { promoFileSchema, promoSchema, readPromos } from "../src/lib/promos";
+import {
+  buildDate,
+  promoFileSchema,
+  promoSchema,
+  readPromos,
+} from "../src/lib/promos";
 
 const TODAY = "2026-12-07";
 
@@ -122,4 +127,19 @@ test("an invalid today hides the rail", () => {
     assert.equal(readPromos(dir, "nope"), null);
     assert.equal(readPromos(dir, "2026-13-01"), null);
   });
+});
+
+test("buildDate uses LETSGO_TODAY when set, else the UTC date", () => {
+  assert.equal(buildDate({ LETSGO_TODAY: "2026-12-07" }), "2026-12-07");
+  assert.equal(buildDate({}, new Date("2027-01-02T23:59:59Z")), "2027-01-02");
+  assert.equal(
+    buildDate({ LETSGO_TODAY: "" }, new Date("2027-01-02T01:00:00Z")),
+    "2027-01-02",
+  );
+});
+
+test("buildDate throws on an invalid LETSGO_TODAY", () => {
+  for (const bad of ["tomorrow", "2026-02-30", "2026-1-5"]) {
+    assert.throws(() => buildDate({ LETSGO_TODAY: bad }), /LETSGO_TODAY/);
+  }
 });

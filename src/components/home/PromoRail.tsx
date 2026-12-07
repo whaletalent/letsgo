@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, useState } from "react";
 import type { Promo } from "@/lib/promos";
 import { WRAP } from "./SectionHead";
 
@@ -14,6 +14,13 @@ const SPEED = 28;
 // Movement before a press counts as a drag (and its click is swallowed).
 const DRAG_SLOP = 6;
 
+// The visitor's local day as YYYY-MM-DD (not UTC, so a card ends at their midnight).
+const localToday = () => {
+  const d = new Date();
+  const pad = (n: number) => String(n).padStart(2, "0");
+  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+};
+
 function Card({ p, hidden }: { p: Promo; hidden?: boolean }) {
   return (
     <a
@@ -22,6 +29,7 @@ function Card({ p, hidden }: { p: Promo; hidden?: boolean }) {
       rel="nofollow noopener noreferrer"
       tabIndex={hidden ? -1 : undefined}
       draggable={false}
+      data-valid-until={p.validUntil}
       className="promo-card group relative flex h-full flex-col rounded-[22px] border border-ink/12 bg-white/70 text-ink hover:text-ink"
     >
       <div className="flex flex-1 flex-col gap-3 p-5 pb-4">
@@ -55,12 +63,20 @@ function Card({ p, hidden }: { p: Promo; hidden?: boolean }) {
 }
 
 export function PromoRail({
-  promos,
+  promos: built,
   checkedAt,
 }: {
   promos: Promo[];
   checkedAt: string;
 }) {
+  // The build already dropped what had expired by then; the page may be
+  // opened days later, so expiry is checked again on the visitor's day,
+  // after mount (state, so both copies stay in step and the drift re-measures).
+  const [promos, setPromos] = useState(built);
+  useEffect(() => {
+    const today = localToday();
+    setPromos(built.filter((p) => !p.validUntil || p.validUntil >= today));
+  }, [built]);
   const track = useRef<HTMLUListElement>(null);
 
   // The row holds the list twice and drifts left forever: when it has moved
@@ -171,11 +187,10 @@ export function PromoRail({
     };
   }, [promos]);
 
-  if (promos.length === 0) return null;
-
   return (
     <section
       id="promocoes"
+      hidden={promos.length === 0}
       aria-labelledby="promocoes-title"
       className="pb-[clamp(56px,7vw,104px)]"
     >

@@ -5,9 +5,10 @@ const distDir = ".next-e2e";
 // Fixture content (copies of the seeds plus test-only posts), compiled to its
 // own dir so the `.velite` that `npm test` and `npm run dev` use is untouched.
 // LETSGO_OFFLINE=1 keeps the build off the network: the Bastidores page then
-// renders without GitHub data.
+// renders without GitHub data. LETSGO_TODAY pins the build date so the promo
+// fixture is always fresh; LETSGO_GENERATED_DIR points at it.
 const content =
-  "VELITE_ROOT=test/fixtures/e2e-content VELITE_OUT=.velite-e2e LETSGO_OFFLINE=1";
+  "VELITE_ROOT=test/fixtures/e2e-content VELITE_OUT=.velite-e2e LETSGO_OFFLINE=1 LETSGO_TODAY=2026-12-07 LETSGO_GENERATED_DIR=test/fixtures/e2e-generated";
 
 export default defineConfig({
   testDir: "test/e2e",
