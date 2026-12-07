@@ -1,4 +1,5 @@
 import { BudgetExplorer } from "@/components/home/BudgetExplorer";
+import { postCover } from "@/lib/post-covers";
 import { CompensaCard } from "@/components/home/CompensaCard";
 import { Hero } from "@/components/home/Hero";
 import { HolidaysRail } from "@/components/home/HolidaysRail";
@@ -65,6 +66,7 @@ export default function Home() {
                   date: p.date,
                   readingMinutes: p.readingMinutes,
                   url: p.url,
+                  cover: postCover(p.slug, p.coverAlt)?.src,
                 }}
               />
             ))}

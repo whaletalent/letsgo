@@ -9,6 +9,7 @@ const fields = {
   pillar: s.enum(PILLAR_SLUGS),
   format: s.enum(FORMAT_SLUGS),
   level: s.enum(LEVEL_SLUGS).optional(),
+  coverAlt: s.string().min(10).max(160).optional(),
   cidades: s.array(s.string()).min(1),
   summary: s
     .array(s.object({ label: s.string(), value: s.string() }))
