@@ -12,6 +12,8 @@ import {
   quotesByUrl,
   sourceUrls,
   readCapped,
+  decodeBody,
+  ACCEPT,
 } from "../scripts/context/fetch-sources";
 
 const html = (body: string) => `<html><head><title>t</title></head>
@@ -492,4 +494,125 @@ test("quotesOf caps the cell length: 60k unmatched curly quotes parse fast", () 
   assert.ok(Date.now() - started < 500);
   assert.equal(rows.length, 1);
   assert.ok(rows[0].quotes.every((q) => q.length <= 2000));
+});
+
+test("a table row is one block, so a quote across cells matches", async () => {
+  const table = `<table><tr><th>Data</th><th>Dia</th><th>Feriado</th></tr>
+<tr><td>8/2/27</td><td>segunda-feira</td><td>Carnaval</td></tr>
+<tr><td>9/2/27</td><td>terça-feira</td><td>Carnaval</td></tr></table>`;
+  const get = async () => page(200, "text/html", html(table));
+  const quotes = new Map([[URL_A, ["9/2/27 terça-feira Carnaval"]]]);
+  const [r] = await fetchSources([URL_A], get, quotes);
+  const lines = r.excerpt.untrusted_source_text.split("\n");
+  assert.equal(lines[0], "9/2/27 terça-feira Carnaval");
+  assert.ok(lines.includes("8/2/27 segunda-feira Carnaval"));
+});
+
+test("list items are blocks, and a paragraph inside one is kept once", async () => {
+  const list =
+    "<ul><li>It will be valid for 3 years.</li><li><p>Fee: 20 euros.</p></li></ul>";
+  const get = async () => page(200, "text/html", html(list));
+  const quotes = new Map([[URL_A, ["valid for 3 years"]]]);
+  const [r] = await fetchSources([URL_A], get, quotes);
+  const lines = r.excerpt.untrusted_source_text.split("\n");
+  assert.equal(lines[0], "It will be valid for 3 years.");
+  assert.equal(lines.filter((l) => l === "Fee: 20 euros.").length, 1);
+});
+
+test("a quote outside the main text is still found", async () => {
+  const body = `<html><head><title>t</title></head><body>
+<article>${preamble}</article>
+<div class="sidebar footer"><p>Nenhum pedido está sendo recebido agora.</p></div>
+</body></html>`;
+  const get = async () => page(200, "text/html", body);
+  const quotes = new Map([[URL_A, ["nenhum pedido está sendo recebido"]]]);
+  const [r] = await fetchSources([URL_A], get, quotes);
+  assert.ok(
+    r.excerpt.untrusted_source_text.startsWith("Nenhum pedido está sendo"),
+  );
+});
+
+test("decodeBody reads the charset from the header, the meta tag or the XML declaration", () => {
+  const latin1 = (s: string) => new Uint8Array(Buffer.from(s, "latin1"));
+  assert.equal(
+    decodeBody(latin1("terça"), "text/html; charset=iso-8859-1"),
+    "terça",
+  );
+  const meta =
+    '<meta http-equiv="content-type" content="text/html;charset=iso-8859-1" /><p>terça</p>';
+  assert.ok(decodeBody(latin1(meta), "text/html").endsWith("<p>terça</p>"));
+  const xml = '<?xml version="1.0" encoding="iso-8859-1"?><p>terça</p>';
+  assert.ok(decodeBody(latin1(xml), "text/html").endsWith("<p>terça</p>"));
+  const utf8 = new Uint8Array(Buffer.from("<p>terça</p>", "utf8"));
+  assert.equal(decodeBody(utf8, "text/html"), "<p>terça</p>");
+  assert.equal(decodeBody(utf8, "text/html; charset=bogus"), "<p>terça</p>");
+});
+
+test("readCapped decodes with the response charset", async () => {
+  const res = new Response(Buffer.from("<p>terça</p>", "latin1"), {
+    headers: { "content-type": "text/html; charset=iso-8859-1" },
+  });
+  assert.equal(await readCapped(res), "<p>terça</p>");
+});
+
+test("JSON sources: one line per object, quoted objects first", async () => {
+  const body = JSON.stringify({
+    dados: [
+      { dataHora: "2025-10-20T10:00", despacho: "Recebido" },
+      { dataHora: "2025-10-28T18:00", despacho: "Aprovada a redação final" },
+    ],
+  });
+  const get = async () => page(200, "application/json; charset=utf-8", body);
+  const quotes = new Map([[URL_A, ["Aprovada a redação final"]]]);
+  const [r] = await fetchSources([URL_A], get, quotes);
+  assert.equal(r.status, "ok");
+  assert.deepEqual(r.excerpt.untrusted_source_text.split("\n"), [
+    "dados.1: dataHora: 2025-10-28T18:00; despacho: Aprovada a redação final",
+    "dados.0: dataHora: 2025-10-20T10:00; despacho: Recebido",
+  ]);
+});
+
+test("broken JSON gives an empty excerpt, not a failure", async () => {
+  const get = async () => page(200, "application/json", "{nope");
+  const [r] = await fetchSources([URL_A], get);
+  assert.equal(r.status, "ok");
+  assert.equal(r.excerpt.untrusted_source_text, "");
+});
+
+test("the fetcher accepts JSON after HTML", () => {
+  assert.match(ACCEPT, /^text\/html/);
+  assert.match(ACCEPT, /application\/json;q=0\.8/);
+});
+
+test("a layout table keeps its inner rows and paragraphs", async () => {
+  const inner = `<table><tr><td>9/2/27</td><td>terça-feira</td><td>Carnaval</td></tr></table>`;
+  const body = html(
+    `<table><tr><td><p>Feriados de 2027</p>${inner}</td></tr></table>`,
+  );
+  const get = async () => page(200, "text/html", body);
+  const [r] = await fetchSources([URL_A], get);
+  assert.deepEqual(r.excerpt.untrusted_source_text.split("\n"), [
+    "Feriados de 2027",
+    "9/2/27 terça-feira Carnaval",
+  ]);
+});
+
+test("every quote gets its block before the cap, even when another matches many", async () => {
+  const rows = Array.from({ length: 120 }, (_, i) => ({
+    dataHora: "2025-10-28T15:00",
+    despacho: `Passo ${i} ${"x".repeat(60)}`,
+  }));
+  rows.push({
+    dataHora: "2025-10-28T15:00",
+    despacho: "Aprovada a redação final.",
+  });
+  const get = async () =>
+    page(200, "application/json", JSON.stringify({ dados: rows }));
+  const quotes = new Map([
+    [URL_A, ["2025-10-28T15:00", "Aprovada a redação final."]],
+  ]);
+  const [r] = await fetchSources([URL_A], get, quotes);
+  const text = r.excerpt.untrusted_source_text;
+  assert.ok(Array.from(text).length <= MAX_EXCERPT);
+  assert.ok(text.split("\n")[1].endsWith("Aprovada a redação final."));
 });
