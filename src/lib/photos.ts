@@ -20,6 +20,26 @@ const PHOTOS: Record<string, { id: string; alt: string }> = {
     id: "UnFAY5BUvYI",
     alt: "Rua de casarões coloniais no centro histórico de São Luís",
   },
+  recife: {
+    id: "jqnanFICfwo",
+    alt: "Casarões coloridos numa rua do Bairro do Recife",
+  },
+  fortaleza: {
+    id: "XllJAnJTZPU",
+    alt: "Jangadas no mar calmo da orla de Fortaleza",
+  },
+  goiania: {
+    id: "ly_AdLTS-TA",
+    alt: "Prédios de Goiânia contra o céu do fim de tarde",
+  },
+  "sao-paulo": {
+    id: "1sDnMcNgJUM",
+    alt: "Obelisco e prédios de São Paulo vistos do alto, com o parque em primeiro plano",
+  },
+  "porto-alegre": {
+    id: "JvlQlDEoBjw",
+    alt: "Usina do Gasômetro iluminada pelo pôr do sol, em Porto Alegre",
+  },
   "lencois-maranhenses": {
     id: "7rZLx5w1Kj0",
     alt: "Dunas brancas e lagoas azuis dos Lençóis Maranhenses vistas do alto",

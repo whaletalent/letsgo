@@ -84,6 +84,37 @@ opened by the bot. It only comments: it never approves, so the merge is yours.
 - [ ] Merge. The Deploy workflow publishes it.
 - [ ] Check that the article is live, present in `/rss.xml` and in the city feed (`/rss/<city>.xml`).
 
+### 2.5 Promoções
+
+`promocoes.yml` ("Agent - promocoes") collects promos for the home rail every
+2 days. It has two jobs: `collect` (the agent, read-only) and `publish` (link
+check, commit to `dados`, deploy dispatch). First run:
+
+- [ ] Dispatch it: `gh workflow run promocoes.yml`, then `gh run watch`.
+- [ ] In `collect`, the "Install bubblewrap for the env scrub" and "Check the workspace after the agent" steps pass.
+- [ ] The `agent-output` artifact is uploaded and holds `promos.json` (the agent writes it to `.agent/promos.json`).
+- [ ] In `publish`, the "Validate and link-check the promos" step logs how many promos survived ("wrote N promo(s)"). Items that fail the link check are dropped silently: compare with `promos.json` in the artifact to see which. "N invalid item(s) dropped" counts items that broke the item schema (long title, extra key, datetime `validUntil`); the rest still publish. "no promo survived; nothing written" and an agent that wrote no `promos.json` both exit 0 and keep the last good file; "invalid agent file" (bad JSON, non-array `items`, more than 12 items, extra top-level key) fails the job.
+- [ ] Publishing is main-only: `publish` has `if: github.ref == 'refs/heads/main'`, so `gh workflow run promocoes.yml --ref <branch>` runs `collect` (handy for testing the prompt) and publishes nothing. Both jobs check out `main`'s code either way.
+- [ ] `dados` gets a `data: promos <date>` commit that touches only `data/generated/promocoes.json`.
+- [ ] The "Trigger a deploy" step runs only when that file changed. A second run on the same UTC day with the same surviving items commits nothing and dispatches no deploy; a run on a later day always rewrites `updatedAt`/`checkedAt`, so it commits and deploys whenever something survives.
+- [ ] After the deploy, the home shows the promo rail.
+
+Notes: the agent action runs with only `contents: read` in this workflow. That
+is unverified until this run, so if `collect` fails at the action's token
+setup, look there first. The schedule `0 11 */2 * *` fires on day 31 and again
+on day 1 (days of month, not a true 48 hours), so at month end it runs twice in a row: two commits and two deploys, no harm.
+
+Warning: a malformed `promocoes.json` on `dados` fails every deploy (`readPromos`
+throws by design), so validate before committing. The simplest safe edit is to
+delete the file, which hides the rail. If you edit it instead, check it first,
+for example `LETSGO_GENERATED_DIR=<dir with the file> npm run build`.
+
+To clear a bad promo, on the `dados` branch edit `data/generated/promocoes.json`
+and remove the item (or delete the file to hide the rail), commit and push, then
+run the deploy: `gh workflow run deploy.yml --ref main`. The next scheduled run
+may bring the promo back. If the agent keeps picking it, tighten the Promoções
+rules in [`editorial.md`](editorial.md#promoções).
+
 ## 3. Locks
 
 Run these during the dry run. Expected results:

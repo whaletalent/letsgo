@@ -92,4 +92,12 @@ test.describe("/bastidores/", () => {
     await expect(page.locator("main")).not.toContainText("WebSearch");
     await expect(page.locator("main")).not.toContainText("Bash(");
   });
+
+  test("says the promo rail is published without human review", async ({
+    page,
+  }) => {
+    await page.goto("/bastidores/");
+    await expect(page.locator("main")).toContainText("Promoções da semana");
+    await expect(page.locator("main")).toContainText("sem revisão humana");
+  });
 });

@@ -3,6 +3,9 @@ import { CompensaCard } from "@/components/home/CompensaCard";
 import { Hero } from "@/components/home/Hero";
 import { HolidaysRail } from "@/components/home/HolidaysRail";
 import { Pillars } from "@/components/home/Pillars";
+import { PromoRail } from "@/components/home/PromoRail";
+import { SAMPLE_PROMOS } from "@/lib/promo-sample";
+import { buildDate, generatedDir, readPromos } from "@/lib/promos";
 import { Pipeline } from "@/components/home/Pipeline";
 import { RssBlock } from "@/components/home/RssBlock";
 import { SectionHead, WRAP } from "@/components/home/SectionHead";
@@ -17,10 +20,19 @@ export default function Home() {
   const pillars = getPillars();
   const latest = getPosts().slice(0, 3);
   const lisbon = destinations.find((d) => d.slug === "lisboa");
+  const data = readPromos(generatedDir(), buildDate());
+  const rail =
+    data ??
+    (process.env.NODE_ENV === "development"
+      ? { promos: SAMPLE_PROMOS, updatedAt: "2026-12-07" }
+      : null);
 
   return (
     <main>
       <Hero lisbon={lisbon ?? null} />
+      {rail ? (
+        <PromoRail promos={rail.promos} checkedAt={rail.updatedAt} />
+      ) : null}
       <CompensaCard />
       <BudgetExplorer destinations={destinations} />
       <Pillars pillars={pillars} />

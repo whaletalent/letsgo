@@ -1,4 +1,4 @@
-# Origin cities, from the Origem canvas (three for now; the list will be rethought). Names/IATA codes are public facts.
+# Origin cities, from the Origem canvas (the v2 canvas list plus São Luís). Names/IATA codes are public facts.
 - slug: belem
   name: Belém
   iata: BEL
@@ -17,3 +17,33 @@
   region: Nordeste
   source: https://www.ibge.gov.br/cidades-e-estados
   checkedAt: 2026-12-06
+- slug: recife
+  name: Recife
+  iata: REC
+  region: Nordeste
+  source: https://www.ibge.gov.br/cidades-e-estados
+  checkedAt: 2026-12-07
+- slug: fortaleza
+  name: Fortaleza
+  iata: FOR
+  region: Nordeste
+  source: https://www.ibge.gov.br/cidades-e-estados
+  checkedAt: 2026-12-07
+- slug: goiania
+  name: Goiânia
+  iata: GYN
+  region: Centro-Oeste
+  source: https://www.ibge.gov.br/cidades-e-estados
+  checkedAt: 2026-12-07
+- slug: sao-paulo
+  name: São Paulo
+  iata: SAO
+  region: Sudeste
+  source: https://www.ibge.gov.br/cidades-e-estados
+  checkedAt: 2026-12-07
+- slug: porto-alegre
+  name: Porto Alegre
+  iata: POA
+  region: Sul
+  source: https://www.ibge.gov.br/cidades-e-estados
+  checkedAt: 2026-12-07

@@ -7,6 +7,7 @@ import { reachable } from "@/lib/calc/budget";
 import type { Destination } from "@/lib/data";
 import { formatDate, formatMiles } from "@/lib/format";
 import { estimateLabel } from "@/lib/honesty";
+import Link from "next/link";
 import { SectionHead, WRAP } from "./SectionHead";
 
 export function BudgetExplorer({
@@ -72,60 +73,57 @@ export function BudgetExplorer({
             const ok = reachSlugs.has(d.slug);
             const isTop = top?.slug === d.slug;
             return (
-              <li
-                key={d.slug}
-                className={`flex flex-col gap-3.5 rounded-[22px] p-3 pb-[18px] transition-[background-color,opacity,transform] duration-300 ${
-                  isTop
-                    ? "bg-white shadow-[0_30px_50px_-24px_rgba(16,32,31,0.45)]"
-                    : ok
-                      ? "bg-white/45"
-                      : "opacity-55"
-                }`}
-              >
-                <div className="relative">
-                  <CityImage
-                    slug={d.slug}
-                    name={d.name}
-                    decorative
-                    className="!rounded-[14px]"
-                  />
-                  {isTop ? (
-                    <span className="absolute top-2.5 left-2.5 rounded-full bg-accent px-3 py-[7px] text-xs font-semibold text-ink">
-                      Melhor uso do saldo
-                    </span>
-                  ) : null}
-                </div>
-                <div className="flex items-start justify-between gap-3 px-1">
-                  <div>
-                    <h3 className="text-[19px] font-semibold tracking-[-0.01em]">
-                      {d.name}
-                    </h3>
-                    <p className="mt-1 text-sm text-[#3C5652]">{d.region}</p>
+              <li key={d.slug}>
+                <Link
+                  href="/destinos/"
+                  data-state={isTop ? "top" : ok ? "reach" : "out"}
+                  className="dest-card flex h-full flex-col gap-3.5 rounded-[22px] p-3 pb-[18px] text-ink hover:text-ink"
+                >
+                  <div className="relative">
+                    <CityImage
+                      slug={d.slug}
+                      name={d.name}
+                      decorative
+                      className="!rounded-[14px]"
+                    />
+                    {isTop ? (
+                      <span className="absolute top-2.5 left-2.5 rounded-full bg-accent px-3 py-[7px] text-xs font-semibold text-ink">
+                        Melhor uso do saldo
+                      </span>
+                    ) : null}
                   </div>
-                  <div className="text-right">
-                    {miles === undefined ? (
-                      <p className="text-[13px] text-[#3C5652]">
-                        sem preço daqui
-                      </p>
-                    ) : (
-                      <>
-                        <p className="mono text-[13px]">
-                          {formatMiles(miles)} milhas
+                  <div className="flex items-start justify-between gap-3 px-1">
+                    <div>
+                      <h3 className="text-[19px] font-semibold tracking-[-0.01em]">
+                        {d.name}
+                      </h3>
+                      <p className="mt-1 text-sm text-[#3C5652]">{d.region}</p>
+                    </div>
+                    <div className="text-right">
+                      {miles === undefined ? (
+                        <p className="text-[13px] text-[#3C5652]">
+                          sem preço daqui
                         </p>
-                        <p
-                          className={`mt-1 text-[13px] font-semibold ${ok ? "text-sea" : "text-[#7A4A3C]"}`}
-                        >
-                          {ok
-                            ? "Dá pra ir"
-                            : `Faltam ${formatMiles(miles - budget)}`}
-                        </p>
-                      </>
-                    )}
+                      ) : (
+                        <>
+                          <p className="mono text-[13px]">
+                            {formatMiles(miles)} milhas
+                          </p>
+                          <p
+                            className={`mt-1 text-[13px] font-semibold ${ok ? "text-sea" : "text-[#7A4A3C]"}`}
+                          >
+                            {ok
+                              ? "Dá pra ir"
+                              : `Faltam ${formatMiles(miles - budget)}`}
+                          </p>
+                        </>
+                      )}
+                    </div>
                   </div>
-                </div>
-                <p className="mono px-1 text-[11px] uppercase text-[#3C5652]">
-                  {estimateLabel(d, formatDate)}
-                </p>
+                  <p className="mono px-1 text-[11px] uppercase text-[#3C5652]">
+                    {estimateLabel(d, formatDate)}
+                  </p>
+                </Link>
               </li>
             );
           })}

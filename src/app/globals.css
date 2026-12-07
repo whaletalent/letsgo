@@ -106,6 +106,40 @@ body {
   }
 }
 
+/* Promo card: a boarding pass with two notches on the tear line (46px from
+   the bottom). Lifts on hover, presses on click; the shadow sits on the slot
+   because the mask would cut it off the card. */
+.promo-card {
+  --notch: 46px;
+  mask:
+    radial-gradient(circle 9px at 0 calc(100% - var(--notch)), #0000 96%, #000)
+      left / 51% 100% no-repeat,
+    radial-gradient(
+        circle 9px at 100% calc(100% - var(--notch)),
+        #0000 96%,
+        #000
+      )
+      right / 51% 100% no-repeat;
+  transition:
+    transform 240ms var(--ease-out-expo),
+    border-color 200ms ease;
+}
+.promo-card:active {
+  transform: scale(0.98);
+}
+.promo-slot {
+  transition: filter 240ms ease;
+}
+@media (hover: hover) and (pointer: fine) {
+  .promo-slot:hover {
+    filter: drop-shadow(0 12px 14px rgba(16, 32, 31, 0.14));
+  }
+  .promo-card:hover {
+    transform: translateY(-2px);
+    border-color: rgba(16, 32, 31, 0.3);
+  }
+}
+
 .btn {
   cursor: pointer;
   -webkit-tap-highlight-color: transparent;
@@ -236,5 +270,116 @@ body {
   .needle {
     transform-origin: 110px 110px;
     transition: transform 700ms var(--ease-out-expo);
+  }
+}
+
+/* Promo rail: an endless row that fades out at both edges; grab cursor
+   while it can be dragged. */
+.promo-viewport {
+  mask-image: linear-gradient(
+    90deg,
+    transparent,
+    #000 clamp(16px, 4vw, 64px),
+    #000 calc(100% - clamp(16px, 4vw, 64px)),
+    transparent
+  );
+}
+.promo-track {
+  cursor: grab;
+  touch-action: pan-y;
+  user-select: none;
+  will-change: transform;
+}
+.promo-track[data-dragging] {
+  cursor: grabbing;
+}
+.promo-track[data-dragging] .promo-card {
+  pointer-events: none;
+}
+
+/* "Para onde vou com X milhas" cards (v2 canvas): the best use of the
+   balance sits white, tilted and lifted; hovering any card gives it the same
+   look. Transform, background, shadow and opacity only. */
+.dest-card {
+  transition:
+    transform 420ms var(--ease-out-expo),
+    box-shadow 420ms ease,
+    background-color 300ms ease,
+    opacity 300ms ease;
+}
+.dest-card[data-state="reach"] {
+  background-color: rgba(255, 255, 255, 0.45);
+}
+.dest-card[data-state="out"] {
+  opacity: 0.55;
+}
+.dest-card[data-state="top"] {
+  background-color: #fff;
+  transform: rotate(-1.5deg) translateY(-6px);
+  box-shadow: 0 30px 50px -24px rgba(16, 32, 31, 0.45);
+}
+@media (hover: hover) and (pointer: fine) {
+  .dest-card:hover {
+    background-color: #fff;
+    opacity: 1;
+    transform: rotate(-1.5deg) translateY(-6px);
+    box-shadow: 0 30px 50px -24px rgba(16, 32, 31, 0.45);
+  }
+}
+.dest-card:active {
+  transform: rotate(-1.5deg) translateY(-6px) scale(0.98);
+}
+@media (prefers-reduced-motion: reduce) {
+  .dest-card[data-state="top"],
+  .dest-card:hover {
+    transform: none;
+  }
+}
+
+/* Pillar list (v2 canvas): the title slides right, the arrow turns coral,
+   and a round picture of the hovered pillar trails the pointer. */
+.pillar-title {
+  transition: transform 420ms var(--ease-out-expo);
+}
+.pillar-arrow {
+  transition:
+    transform 420ms var(--ease-out-expo),
+    background-color 240ms ease;
+}
+.pillar-preview {
+  width: 260px;
+  height: 260px;
+  border-radius: 999px;
+  box-shadow: 0 30px 60px -24px rgba(16, 32, 31, 0.4);
+  background: var(--color-mint);
+  opacity: 0;
+  scale: 0.9;
+  transition:
+    opacity 240ms ease,
+    scale 320ms var(--ease-out-expo);
+}
+.pillar-preview[data-on] {
+  opacity: 1;
+  scale: 1;
+}
+.pillar-preview img {
+  opacity: 0;
+  transition: opacity 260ms ease;
+}
+.pillar-preview img[data-on] {
+  opacity: 1;
+}
+@media (hover: hover) and (pointer: fine) {
+  .pillar-row:hover .pillar-title {
+    transform: translateX(14px);
+  }
+  .pillar-row:hover .pillar-arrow {
+    transform: rotate(-45deg);
+    background-color: var(--color-accent);
+  }
+}
+@media (hover: none), (pointer: coarse) {
+  .pillar-preview {
+    display: none;
   }
 }

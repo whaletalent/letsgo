@@ -6,7 +6,7 @@ import { parse } from "yaml";
 const DIR = ".claude/agents";
 
 const TOOLS: Record<string, string[]> = {
-  pauteiro: ["Read", "Write", "Bash(gh issue list:*)", "WebSearch"],
+  pauteiro: ["Read", "Write", "Bash(gh issue list:*)", "WebSearch", "WebFetch"],
   redator: [
     "Read",
     "Write",
@@ -171,7 +171,7 @@ test("PR titles are conventional commits", () => {
 
 // Agents write JSON files; only the trusted publish step writes to GitHub.
 const OUTPUTS: Record<string, string[]> = {
-  pauteiro: [".agent/pitches.json"],
+  pauteiro: [".agent/pitches.json", ".agent/promos.json"],
   redator: [".agent/pr.json"],
   checador: [".agent/review.json"],
   manutencao: [".agent/pr.json", ".agent/issue.json"],
@@ -209,6 +209,26 @@ test("example commands never double-quote text", () => {
     const { body } = readAgent(`${name}.md`);
     assert.doesNotMatch(body, /--(title|body) "/, name);
   }
+});
+
+test("pauteiro: the promo run writes one file and points at the manual", () => {
+  const { meta, body } = readAgent("pauteiro.md");
+  assert.match(body, /^## Promo run$/m);
+  assert.match(body, /Promoções/);
+  assert.ok(
+    (meta.cannot as string[]).some(
+      (c) => c.includes(".agent/promos.json") && /publish/.test(c),
+    ),
+  );
+  const editorial = readFileSync("docs/editorial.md", "utf8");
+  assert.match(editorial, /^## Promoções$/m);
+  for (const s of [
+    "Transferência bonificada na Azul",
+    "até 100% de bônus",
+    "validUntil",
+    ".agent/promos.json",
+  ])
+    assert.ok(editorial.includes(s), s);
 });
 
 test("CLAUDE.md stays short and points to the editorial manual", () => {
