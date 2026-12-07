@@ -9,7 +9,7 @@
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { isIP } from "node:net";
 import { fileURLToPath } from "node:url";
-import { truncate, codePoints } from "../lib/text";
+import { truncate, codePoints } from "../lib/text.ts";
 import { Readability } from "@mozilla/readability";
 import { parseHTML } from "linkedom";
 
@@ -19,7 +19,8 @@ export type SourceExcerpt = {
   reason?: string;
   excerpt: { untrusted_source_text: string };
 };
-export type Page = { status: number; type: string; text: string };
+// `url` is the final URL after redirects (set by realGet).
+export type Page = { status: number; type: string; text: string; url?: string };
 export type GetPage = (url: string) => Promise<Page>;
 
 export const MAX_BYTES = 2 * 1024 * 1024;
@@ -153,14 +154,19 @@ export const realGet: GetPage = async (url) => {
       const type = res.headers.get("content-type") ?? "";
       if (!res.ok) {
         await res.body?.cancel();
-        return { status: res.status, type, text: "" };
+        return { status: res.status, type, text: "", url: current };
       }
       if (!/html/i.test(type)) {
         // PDF or other: reject without downloading the body.
         await res.body?.cancel();
-        return { status: res.status, type, text: "" };
+        return { status: res.status, type, text: "", url: current };
       }
-      return { status: res.status, type, text: await readCapped(res) };
+      return {
+        status: res.status,
+        type,
+        text: await readCapped(res),
+        url: current,
+      };
     }
     throw new Error("too many redirects");
   } finally {
