@@ -6,7 +6,10 @@ import {
   fetchSources,
   isBlockedUrl,
   MAX_BYTES,
+  MAX_EXCERPT,
+  parseNumerosRows,
   parseNumerosUrls,
+  quotesByUrl,
   sourceUrls,
   readCapped,
 } from "../scripts/context/fetch-sources";
@@ -79,7 +82,7 @@ test("fetchSources: pdf and unsupported types", async () => {
   assert.equal(img.reason, "unsupported type");
 });
 
-test("fetchSources keeps only paragraphs with digits, within 3000 chars", async () => {
+test("fetchSources keeps only paragraphs with digits, within MAX_EXCERPT chars", async () => {
   const paras: string[] = [];
   for (let i = 0; i < 200; i++) {
     paras.push(
@@ -99,10 +102,10 @@ test("fetchSources keeps only paragraphs with digits, within 3000 chars", async 
   const lines = r.excerpt.untrusted_source_text.split("\n").filter(Boolean);
   assert.equal(lines.length, 3);
   assert.ok(lines.every((l) => /\d/.test(l)));
-  assert.ok(r.excerpt.untrusted_source_text.length <= 3000);
+  assert.ok(r.excerpt.untrusted_source_text.length <= MAX_EXCERPT);
 });
 
-test("fetchSources truncates to 3000 chars", async () => {
+test("fetchSources truncates to MAX_EXCERPT chars", async () => {
   const body = Array.from(
     { length: 100 },
     (_, i) => `<p>Valor ${i} ${"palavra ".repeat(20)}</p>`,
@@ -112,8 +115,8 @@ test("fetchSources truncates to 3000 chars", async () => {
   );
   assert.equal(r.status, "ok");
   assert.ok(
-    r.excerpt.untrusted_source_text.length <= 3000 &&
-      r.excerpt.untrusted_source_text.length > 2000,
+    r.excerpt.untrusted_source_text.length <= MAX_EXCERPT &&
+      r.excerpt.untrusted_source_text.length > MAX_EXCERPT - 1000,
   );
 });
 
@@ -203,6 +206,48 @@ test("parseNumerosUrls extracts URLs from the Números table only", () => {
   assert.deepEqual(parseNumerosUrls("sem tabela"), []);
 });
 
+const aliasBody = `## Números
+
+R400 = https://a.gov/400
+- R813: https://a.gov/813
+
+| número | fonte URL | trecho |
+| --- | --- | --- |
+| 7 dias | R400 | "O prazo será de 7 (sete) dias" |
+| 2 horas | R813 | “espera superior a 2 (duas) horas” |
+| 3 | R400 | "um"; "dois" |
+| 4 | [link](https://b.org/p) | sem aspas |
+| 5 | R999 | "x" |
+
+## SEO
+
+R999 = https://seo.example/no
+`;
+
+test("parseNumerosRows resolves aliases and attaches quotes", () => {
+  assert.deepEqual(parseNumerosRows(aliasBody), [
+    { url: "https://a.gov/400", quotes: ["O prazo será de 7 (sete) dias"] },
+    { url: "https://a.gov/813", quotes: ["espera superior a 2 (duas) horas"] },
+    { url: "https://a.gov/400", quotes: ["um", "dois"] },
+    { url: "https://b.org/p", quotes: ["sem aspas"] },
+  ]);
+});
+
+test("parseNumerosRows ignores definitions outside the section", () => {
+  assert.equal(
+    parseNumerosRows(aliasBody).some((r) => r.url.includes("seo.example")),
+    false,
+  );
+});
+
+test("parseNumerosUrls includes alias definitions, deduplicated", () => {
+  assert.deepEqual(parseNumerosUrls(aliasBody), [
+    "https://a.gov/400",
+    "https://a.gov/813",
+    "https://b.org/p",
+  ]);
+});
+
 test("upcomingHolidays takes the next 12 across the year boundary", async () => {
   const { upcomingHolidays } = await import("../scripts/context/pauteiro");
   const { holidays } = await import("../src/lib/calc/holidays");
@@ -250,7 +295,7 @@ test("truncation never splits an emoji", async () => {
     page(200, "text/html", html(para)),
   );
   const ex = r.excerpt.untrusted_source_text;
-  assert.ok(Array.from(ex).length <= 3000);
+  assert.ok(Array.from(ex).length <= MAX_EXCERPT);
   assert.ok(!/[\ud800-\udbff]$/.test(ex));
 });
 
@@ -259,7 +304,7 @@ test("parseNumerosUrls handles escapes, parens, punctuation, heading and cap", (
     "## Números (fontes)",
     "| a | https://a.com/p_(x) e (https://b.com/y). | c |",
     "| d | https://c.com/q?a=1\\|2, | e |",
-    ...Array.from({ length: 40 }, (_, i) => `| n | https://z.com/${i} | t |`),
+    ...Array.from({ length: 80 }, (_, i) => `| n | https://z.com/${i} | t |`),
   ].join("\n");
   const urls = parseNumerosUrls(body);
   assert.equal(urls.length, 30);
@@ -293,4 +338,158 @@ test("sourceUrls: --file reads the Números table only, args only URLs", () => {
     ),
     ["https://a.com", "http://b.com"],
   );
+});
+
+const preamble = Array.from(
+  { length: 80 },
+  (_, i) => `<p>Considerando o item ${i} ${"preambulo ".repeat(9)}</p>`,
+).join("");
+const article10 = "<p>Art. 10. O prazo será de 7 (sete) dias.</p>";
+const lawPage = async () => page(200, "text/html", html(preamble + article10));
+const URL_A = "https://a.com/lei";
+
+test("MAX_EXCERPT is 6000", () => {
+  assert.equal(MAX_EXCERPT, 6000);
+});
+
+test("excerpt puts the quoted paragraph first", async () => {
+  const quotes = new Map([[URL_A, ["O prazo será de 7 (sete) dias"]]]);
+  const [r] = await fetchSources([URL_A], lawPage, quotes);
+  const text = r.excerpt.untrusted_source_text;
+  assert.ok(text.startsWith("Art. 10. O prazo será de 7 (sete) dias."));
+  assert.ok(text.includes("Considerando o item 0"));
+  assert.ok(Array.from(text).length <= MAX_EXCERPT);
+});
+
+test("without quotes the excerpt is the old digit-paragraph cut", async () => {
+  const [r] = await fetchSources([URL_A], lawPage);
+  assert.ok(!r.excerpt.untrusted_source_text.includes("Art. 10."));
+});
+
+test("a quote with a line break and curly quotes still matches", async () => {
+  const quotes = new Map([
+    [URL_A, ["\u201cO prazo\n  será de 7 (sete) dias.\u201d"]],
+  ]);
+  const [r] = await fetchSources([URL_A], lawPage, quotes);
+  assert.ok(r.excerpt.untrusted_source_text.startsWith("Art. 10."));
+});
+
+test("curly quotes on the page match straight quotes in the quote", async () => {
+  const get = async () =>
+    page(
+      200,
+      "text/html",
+      html(preamble + "<p>Chamado de \u201cvoo cancelado\u201d em 2 dias.</p>"),
+    );
+  const quotes = new Map([[URL_A, ['chamado de "voo cancelado" em 2 dias']]]);
+  const [r] = await fetchSources([URL_A], get, quotes);
+  assert.ok(r.excerpt.untrusted_source_text.startsWith("Chamado de"));
+});
+
+test("a long quote matches on its first 60 characters", async () => {
+  const quote = `${"O prazo será de 7 (sete) dias úteis para resposta".padEnd(60, "x").slice(0, 60)} e depois algo que a pagina nao tem`;
+  const get = async () =>
+    page(
+      200,
+      "text/html",
+      html(preamble + `<p>${quote.slice(0, 60)} mais texto diferente 9.</p>`),
+    );
+  const [r] = await fetchSources([URL_A], get, new Map([[URL_A, [quote]]]));
+  assert.ok(r.excerpt.untrusted_source_text.startsWith(quote.slice(0, 60)));
+});
+
+test("an unmatched quote falls back to the digit paragraphs", async () => {
+  const quotes = new Map([[URL_A, ["frase que não está na página"]]]);
+  const [withQ] = await fetchSources([URL_A], lawPage, quotes);
+  const [without] = await fetchSources([URL_A], lawPage);
+  assert.equal(
+    withQ.excerpt.untrusted_source_text,
+    without.excerpt.untrusted_source_text,
+  );
+});
+
+test("a quote shorter than 8 characters is ignored", async () => {
+  const get = async () =>
+    page(
+      200,
+      "text/html",
+      html(preamble + "<p>Sem digitos mas com 7 aqui.</p>"),
+    );
+  const [r] = await fetchSources([URL_A], get, new Map([[URL_A, ["7"]]]));
+  const [plain] = await fetchSources([URL_A], get);
+  assert.equal(
+    r.excerpt.untrusted_source_text,
+    plain.excerpt.untrusted_source_text,
+  );
+});
+
+test("a quoted paragraph without digits is still matched", async () => {
+  const get = async () =>
+    page(
+      200,
+      "text/html",
+      html(preamble + "<p>A empresa deve responder o cidadão.</p>"),
+    );
+  const quotes = new Map([[URL_A, ["deve responder o cidadão"]]]);
+  const [r] = await fetchSources([URL_A], get, quotes);
+  assert.ok(r.excerpt.untrusted_source_text.startsWith("A empresa deve"));
+});
+
+test("matched paragraphs keep page order, then the digit paragraphs", async () => {
+  const get = async () =>
+    page(
+      200,
+      "text/html",
+      html(
+        "<p>Digit 1 first.</p><p>Quote alpha text.</p><p>Digit 2 mid.</p><p>Quote beta text.</p>",
+      ),
+    );
+  const quotes = new Map([[URL_A, ["quote beta text", "quote alpha text"]]]);
+  const [r] = await fetchSources([URL_A], get, quotes);
+  assert.deepEqual(r.excerpt.untrusted_source_text.split("\n"), [
+    "Quote alpha text.",
+    "Quote beta text.",
+    "Digit 1 first.",
+    "Digit 2 mid.",
+  ]);
+});
+
+test("a quoted paragraph bigger than the cap is truncated, and first", async () => {
+  const big = `Art. 5 o prazo será de 7 dias ${"palavra ".repeat(1500)}`;
+  const get = async () =>
+    page(200, "text/html", html(`<p>Valor 1 antes.</p><p>${big}</p>`));
+  const quotes = new Map([[URL_A, ["o prazo será de 7 dias"]]]);
+  const [r] = await fetchSources([URL_A], get, quotes);
+  const text = r.excerpt.untrusted_source_text;
+  assert.ok(text.startsWith("Art. 5 o prazo"));
+  assert.ok(Array.from(text).length <= MAX_EXCERPT);
+  assert.ok(Array.from(text).length > MAX_EXCERPT - 100);
+});
+
+test("quotes of rows sharing a URL are merged in order, without duplicates", async () => {
+  const body = `## Números
+
+| número | fonte URL | trecho |
+| --- | --- | --- |
+| a | ${URL_A} | "primeira frase" |
+| b | ${URL_A} | "segunda frase"; "primeira frase" |
+`;
+  assert.deepEqual(quotesByUrl(parseNumerosRows(body)).get(URL_A), [
+    "primeira frase",
+    "segunda frase",
+  ]);
+});
+
+test("quotesOf caps the cell length: 60k unmatched curly quotes parse fast", () => {
+  const body = `## Números
+
+| número | fonte URL | trecho |
+| --- | --- | --- |
+| a | ${URL_A} | ${"\u201c".repeat(60_000)} |
+`;
+  const started = Date.now();
+  const rows = parseNumerosRows(body);
+  assert.ok(Date.now() - started < 500);
+  assert.equal(rows.length, 1);
+  assert.ok(rows[0].quotes.every((q) => q.length <= 2000));
 });

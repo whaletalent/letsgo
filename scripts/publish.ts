@@ -92,7 +92,7 @@ export const coverPromptSchema = z
 export const redatorPrSchema = z.object({
   slug: z.string().regex(SLUG),
   body: bodySchema(30_000),
-  draft: z.boolean(),
+  draft: z.boolean().default(false),
   cover: z
     .object({
       prompt: coverPromptSchema,

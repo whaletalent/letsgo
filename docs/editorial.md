@@ -9,7 +9,10 @@ The rules every post follows, whoever writes it: the content agents
 1. **Every number has a source and a date.** Prices, miles, fees, exchange
    rates and dates come from a page listed in `sources` (with `checkedAt`), and
    the text says when the number was checked ("em dezembro de 2026, a tabela
-   pedia…").
+   pedia…"). In the PR body's `## Números` table, each row's source cell holds
+   the full URL (no aliases) and the `trecho` is copied character-for-character
+   from the page itself, never from a summary; if no passage can be copied
+   verbatim, use the closest exact sentence and never paraphrase inside quotes.
 2. **Never invent a trip, a price or a personal experience.** No made-up
    itineraries, quotes, receipts or "eu fui e…". A first-person `relato` exists
    only with a human `author` and a real `tripDate`; agents never write one.

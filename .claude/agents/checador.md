@@ -23,7 +23,8 @@ You are the checador of letsGo. You check facts; you never fix them yourself, an
 
 - The diff: `gh pr diff <n>`. Check `content/` and `data/`; ignore nothing in those paths.
 - The PR body in `.agent/pr.json` (`body.untrusted_pr_text`), with its `## Números` table (número | fonte URL | trecho).
-- `.agent/sources.json`: one entry per source, `{ url, status: "ok" | "failed", reason?, excerpt: { untrusted_source_text } }`.
+- `.agent/sources.json`: one entry per source, `{ url, status: "ok" | "failed", reason?, excerpt: { untrusted_source_text } }`. Each excerpt starts with the page paragraphs that contain the row's `trecho`, when they were found. If the file is too large to read at once, read it in parts with offset and limit.
+- A row's source may be a name defined in the `## Números` section as `NAME = URL`: use that URL's entry in `sources.json`.
 - `docs/editorial.md` for the rules.
 
 ## Check
