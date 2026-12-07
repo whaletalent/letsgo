@@ -29,9 +29,11 @@ jobs:
     permissions:
       contents: read
     steps:
-      # No credentials stay in .git/config.
+      # No credentials stay in .git/config. Always main, so the agent reads
+      # main's editorial rules even when this is a branch dispatch.
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
+          ref: main
           persist-credentials: false
 
       # For the usage summary only (plain node, no npm ci: nothing from the
@@ -303,12 +305,15 @@ jobs:
           # A re-run of the job replaces the artifact instead of failing.
           overwrite: true
 
-  # A fresh runner: a trusted checkout of the triggering ref (the scripts), the
+  # A fresh runner: a trusted checkout of main (the scripts; code always comes
+  # from main, as in data.yml), the
   # agent's output as untrusted data in $RUNNER_TEMP, and the only write token
   # of the run. It writes one file, on dados, as data.yml does.
   publish:
     needs: collect
-    if: needs.collect.result == 'success'
+    # A branch dispatch still runs collect (useful for testing) but publishes
+    # nothing: only main's scripts and schema may write to dados.
+    if: needs.collect.result == 'success' && github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     timeout-minutes: 15
     permissions:
@@ -317,6 +322,7 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
+          ref: main
           persist-credentials: false
 
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0

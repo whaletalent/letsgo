@@ -422,7 +422,12 @@ for (const [name, spec] of Object.entries(AGENTS)) {
     assert.ok(publish, "publish job");
     const needs = ([] as string[]).concat(publish.needs ?? []);
     assert.ok(needs.includes(agentKey), `publish needs ${agentKey}`);
-    assert.equal(publish.if, `needs.${agentKey}.result == 'success'`);
+    assert.equal(
+      publish.if,
+      name === "promocoes"
+        ? "needs.collect.result == 'success' && github.ref == 'refs/heads/main'"
+        : `needs.${agentKey}.result == 'success'`,
+    );
     assert.ok(!publish.steps.some((s) => s.id === "claude"));
     const checkout = publish.steps.find((s) =>
       s.uses?.startsWith("actions/checkout@"),
@@ -1395,12 +1400,21 @@ test("promocoes: only publish pushes, only promocoes.json, only to dados", () =>
   });
   assert.equal(publish.needs, "collect");
 
-  // Code comes from the triggering ref; dados is checked out as data.yml does.
+  // Code always comes from main (as data.yml); a branch dispatch still runs
+  // collect but publishes nothing. dados is checked out as data.yml does.
+  assert.equal(
+    publish.if,
+    "needs.collect.result == 'success' && github.ref == 'refs/heads/main'",
+  );
+  const collectCheckout = collect.steps.find((s) =>
+    s.uses?.startsWith("actions/checkout@"),
+  );
+  assert.equal(collectCheckout?.with?.ref, "main");
   const checkouts = publish.steps.filter((s) =>
     s.uses?.startsWith("actions/checkout@"),
   );
   assert.equal(checkouts.length, 2);
-  assert.equal(checkouts[0].with?.ref, undefined);
+  assert.equal(checkouts[0].with?.ref, "main");
   assert.equal(checkouts[1].with?.ref, "${{ steps.probe.outputs.ref }}");
   assert.equal(checkouts[1].with?.path, "dados");
   const probe = publish.steps.find((s) => s.id === "probe");
