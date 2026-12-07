@@ -24,7 +24,7 @@ export type Page = { status: number; type: string; text: string; url?: string };
 export type GetPage = (url: string) => Promise<Page>;
 
 export const MAX_BYTES = 2 * 1024 * 1024;
-export const MAX_EXCERPT = 3000;
+export const MAX_EXCERPT = 6000;
 const TIMEOUT_MS = 15_000;
 const MAX_REDIRECTS = 3;
 
@@ -174,7 +174,24 @@ export const realGet: GetPage = async (url) => {
   }
 };
 
-function excerptOf(htmlText: string): string {
+const MIN_QUOTE = 8;
+const QUOTE_PREFIX = 60;
+
+// Same shape on both sides: NFC, straight quotes, one space, lower case, no
+// final period.
+function normalize(text: string): string {
+  return text
+    .normalize("NFC")
+    .replace(/[\u201c\u201d\u00ab\u00bb]/g, '"')
+    .replace(/[\u2018\u2019]/g, "'")
+    .replace(/\s+/g, " ")
+    .trim()
+    .toLowerCase()
+    .replace(/^"+|"+$/g, "") // quotes wrapping the whole text
+    .replace(/\.$/, "");
+}
+
+function excerptOf(htmlText: string, quotes: string[] = []): string {
   const { document } = parseHTML(htmlText);
   let root: ParentNode = document;
   try {
@@ -189,10 +206,22 @@ function excerptOf(htmlText: string): string {
   } catch {
     // fall back to the whole document
   }
+  // A quote under MIN_QUOTE characters would match almost anything: skip it.
+  const needles = quotes
+    .map(normalize)
+    .filter((q) => q.length >= MIN_QUOTE)
+    .flatMap((q) => [q, q.slice(0, QUOTE_PREFIX)]);
+  const paras = Array.from(root.querySelectorAll("p")).map((p) =>
+    (p.textContent ?? "").replace(/\s+/g, " ").trim(),
+  );
+  const matched = paras.filter((t) => {
+    const n = normalize(t);
+    return needles.some((q) => n.includes(q));
+  });
+  const digits = paras.filter((t) => /\d/.test(t) && !matched.includes(t));
   const out: string[] = [];
-  for (const p of Array.from(root.querySelectorAll("p"))) {
-    const text = (p.textContent ?? "").replace(/\s+/g, " ").trim();
-    if (!/\d/.test(text)) continue;
+  for (const text of [...matched, ...digits]) {
+    if (!text) continue;
     const room =
       MAX_EXCERPT - codePoints(out.join("\n")) - (out.length ? 1 : 0);
     if (room <= 0) break;
@@ -208,7 +237,11 @@ const fail = (url: string, reason: string): SourceExcerpt => ({
   excerpt: { untrusted_source_text: "" },
 });
 
-async function one(url: string, get: GetPage): Promise<SourceExcerpt> {
+async function one(
+  url: string,
+  get: GetPage,
+  quotes?: string[],
+): Promise<SourceExcerpt> {
   if (isBlockedUrl(url)) return fail(url, "blocked url");
   try {
     const page = await get(url);
@@ -221,7 +254,7 @@ async function one(url: string, get: GetPage): Promise<SourceExcerpt> {
     return {
       url,
       status: "ok",
-      excerpt: { untrusted_source_text: excerptOf(page.text) },
+      excerpt: { untrusted_source_text: excerptOf(page.text, quotes) },
     };
   } catch (error) {
     const message = (error as Error).message;
@@ -236,9 +269,10 @@ async function one(url: string, get: GetPage): Promise<SourceExcerpt> {
 export async function fetchSources(
   urls: string[],
   get: GetPage,
+  quotesByUrl?: Map<string, string[]>,
 ): Promise<SourceExcerpt[]> {
   const out: SourceExcerpt[] = [];
-  for (const url of urls) out.push(await one(url, get));
+  for (const url of urls) out.push(await one(url, get, quotesByUrl?.get(url)));
   return out;
 }
 
@@ -272,7 +306,9 @@ const isSeparator = (line: string | undefined): boolean =>
   line.trim().startsWith("|") &&
   cells(line).every((c) => /^:?-+:?$/.test(c));
 
-function quotesOf(cell: string): string[] {
+function quotesOf(rawCell: string): string[] {
+  // Cap the cell: the curly-quote regex is quadratic on unmatched “.
+  const cell = rawCell.slice(0, 2000);
   const found = [...cell.matchAll(/"([^"]*)"|\u201c([^\u201d]*)\u201d/g)]
     .map((m) => (m[1] ?? m[2]).trim())
     .filter(Boolean);
@@ -347,6 +383,19 @@ export function parseNumerosUrls(prBody: string): string[] {
   return urls.slice(0, MAX_URLS);
 }
 
+/** Quotes per URL: rows sharing a URL are concatenated, without duplicates. */
+export function quotesByUrl(
+  rows: { url: string; quotes: string[] }[],
+): Map<string, string[]> {
+  const map = new Map<string, string[]>();
+  for (const { url, quotes } of rows) {
+    const list = map.get(url) ?? [];
+    for (const q of quotes) if (!list.includes(q)) list.push(q);
+    map.set(url, list);
+  }
+  return map;
+}
+
 // The URLs to fetch. `--file <path>`: the PR body, and only the URLs in its
 // `## Números` table (no table, nothing to fetch). Otherwise the args, keeping
 // only http(s) URLs, so no other text ends up in a `url` field.
@@ -365,7 +414,12 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
   const urls = sourceUrls(process.argv.slice(2), (path) =>
     readFileSync(path, "utf8"),
   );
-  const results = await fetchSources(urls, realGet);
+  const [flag, file] = process.argv.slice(2);
+  const quotes =
+    flag === "--file"
+      ? quotesByUrl(parseNumerosRows(readFileSync(file, "utf8")))
+      : undefined;
+  const results = await fetchSources(urls, realGet, quotes);
   mkdirSync(".agent", { recursive: true });
   writeFileSync(".agent/sources.json", `${JSON.stringify(results, null, 2)}\n`);
   const ok = results.filter((r) => r.status === "ok").length;
