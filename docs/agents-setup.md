@@ -142,7 +142,29 @@ gh secret set TRAVELPAYOUTS_TOKEN --repo whaletalent/letsgo
 
 Without this secret, the data job skips cleanly.
 
-## 5. Sync the workflow labels
+## 5. Optional: Cloudflare Workers AI keys (post covers)
+
+`CF_ACCOUNT_ID` and `CF_API_TOKEN` let the redator's `cover` job draw each new
+post's cover image with `flux-1-schnell`, which is on the Workers AI free tier.
+Without them the cover job makes no image, the PR still opens and the post
+shows the placeholder (see the runbook's "Covers" section).
+
+1. In the Cloudflare dashboard, copy the **Account ID** (Workers AI page or the
+   account home).
+2. Go to **My Profile**, **API Tokens**, **Create Token**, **Create Custom
+   Token**. Permission: **Account**, **Workers AI**, **Read** and **Edit**,
+   and nothing else. Account Resources: include only this account.
+3. Save both straight into the secret store:
+
+```bash
+gh secret set CF_ACCOUNT_ID --repo whaletalent/letsgo
+gh secret set CF_API_TOKEN --repo whaletalent/letsgo
+```
+
+Only the `cover` job reads these secrets (the agent and `publish` do not).
+`IMAGE_ALLOW_PAID` is never set in CI, so a paid model can't run there.
+
+## 6. Sync the workflow labels
 
 The labels are defined in `.github/labels.yml`. To create or update them on
 GitHub, run the sync script with an account that can write to the repository.
@@ -165,3 +187,4 @@ again after a change to `labels.yml`.
 - [ ] `CLAUDE_CODE_OAUTH_TOKEN` set; `ANTHROPIC_API_KEY` not set; usage credits off
 - [ ] `TRAVELPAYOUTS_TOKEN` set (optional)
 - [ ] Labels synced with `scripts/sync-labels.ts`
+- [ ] Optional: `CF_ACCOUNT_ID` and `CF_API_TOKEN` set (token scoped to Workers AI Read/Edit, this account only); `IMAGE_ALLOW_PAID` not set

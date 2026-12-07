@@ -35,8 +35,9 @@ Expect up to 5 issues labelled `pauta-proposta` and `agente`, opened by
 
 ### 2.2 Redator
 
-The redator has four jobs: `prepare` (daily cap, queue, `em-redacao` label),
+The redator has five jobs: `prepare` (daily cap, queue, `em-redacao` label),
 `write` (the agent, read-only, commits locally and writes `.agent/pr.json`),
+`cover` (draws the post's cover image; the only job with the Cloudflare keys),
 `publish` (checks the bundle and commits, pushes, opens the PR) and `rollback`
 (puts the issue back in the queue if no PR came out).
 
@@ -66,6 +67,45 @@ The redator has four jobs: `prepare` (daily cap, queue, `em-redacao` label),
    opened fewer than 2 PRs in the current UTC day. It counts every PR by
    `letsgo-bot[bot]`, manutenção PRs included. A third dispatch the same day
    must stop in `prepare` ("daily PR cap reached").
+
+### 2.2.1 Covers
+
+The `cover` job runs `node scripts/images/cover.ts <pr.json> <out.jpg>`, which
+calls `scripts/images/generate.py` with `-m flux-1-schnell`, and uploads the
+`cover-image` artifact. `publish` re-encodes it (1024x1024 JPEG, at most
+400 KB) and adds one bot commit. The keys are in `docs/agents-setup.md`, step 5.
+
+**Local test.** Put `CF_ACCOUNT_ID` and `CF_API_TOKEN` in a local, untracked
+`.env` (see `.env.example`), then:
+
+```bash
+python3 scripts/images/generate.py "<prompt>" -o /tmp/x.jpg -m flux-1-schnell
+```
+
+The full local path, from a redator `.agent/pr.json`:
+
+```bash
+node scripts/images/cover.ts .agent/pr.json /tmp/cover.jpg
+```
+
+**First-run check in CI.** After the redator's first PR:
+
+- the `cover` job is green and the run has a `cover-image` artifact;
+- the PR has exactly one commit `chore(content): add the cover for <slug>`, by
+  the bot, touching only `public/ilustracoes/posts/<slug>.jpg`;
+- `check-paths` is green;
+- the post shows the cover in the preview, or after the merge.
+
+**A cover is missing** (generation failed or was refused). The PR still opens,
+but `checks` is red on "every published post has a cover" until one is added.
+The `publish` job summary shows the reason (`warning: no cover: ...`). Fix it
+in one of two ways:
+
+- generate it locally with the command above, then commit the JPEG at exactly
+  `public/ilustracoes/posts/<slug>.jpg` on the PR branch (1024x1024 JPEG, at
+  most 400 KB; `check-paths` accepts exactly one added file there);
+- or add a hand cover for the slug to `POST_COVERS` in
+  `src/lib/illustrations.ts`.
 
 ### 2.3 Checador
 
