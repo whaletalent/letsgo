@@ -12,7 +12,9 @@
 // usage: publish.ts <pauteiro|redator|checador|manutencao>
 // env: GITHUB_REPOSITORY, GH_TOKEN (write-scoped), AGENT_DIR (the downloaded
 // artifact), ISSUE (redator), PR (checador), BASE_BRANCH (redator,
-// manutencao), GITHUB_SERVER_URL. The base commit is the checkout's HEAD.
+// manutencao), GITHUB_SERVER_URL, COVER_FILE and BOT_ID (redator: where the
+// cover job's image would be, set whenever that job ran, and the bot user id
+// it is committed as). The base commit is the checkout's HEAD.
 import { execFileSync } from "node:child_process";
 import {
   appendFileSync,
@@ -24,7 +26,7 @@ import {
   writeFileSync,
 } from "node:fs";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { join, posix } from "node:path";
 import { fileURLToPath } from "node:url";
 import { z } from "zod";
 import { badChanges, changedEntries } from "./guards/check-paths.ts";
@@ -79,10 +81,25 @@ export const issueSchema = z.object({
   title: titleSchema,
   body: bodySchema(10_000),
 });
+// The cover prompt goes to an image model: one line, no URL, no handle.
+export const coverPromptSchema = z
+  .string()
+  .min(10)
+  .max(400)
+  .refine((p) => !/http/i.test(p), "prompt has a URL")
+  .refine((p) => !p.includes("@"), "prompt has @")
+  .refine((p) => !/[\r\n]/.test(p), "prompt has a line break");
 export const redatorPrSchema = z.object({
   slug: z.string().regex(SLUG),
   body: bodySchema(30_000),
   draft: z.boolean(),
+  cover: z
+    .object({
+      prompt: coverPromptSchema,
+      alt: z.string().min(10).max(160),
+    })
+    .strict()
+    .optional(),
 });
 export const manutencaoPrSchema = z.object({
   body: bodySchema(30_000),
@@ -156,9 +173,10 @@ export function checkBranchName(
     );
 }
 
-const git = (args: string[], cwd?: string) =>
+const git = (args: string[], cwd?: string, env?: NodeJS.ProcessEnv) =>
   execFileSync("git", args, {
     cwd,
+    env,
     encoding: "utf8",
     stdio: ["ignore", "pipe", "pipe"],
   }).trim();
@@ -245,6 +263,149 @@ export function importBranch(
     cwd,
   );
   return branch;
+}
+
+// A cover problem: publish goes on without the cover and says why.
+export class CoverError extends Error {}
+
+// Appended to the PR body (pt-BR, like the body's headings) when the cover
+// job ran but no cover was added: CI stays red on the cover test until one
+// is.
+export const COVER_NOTE =
+  "## Capa\n\nEste PR saiu sem capa (o motivo está no resumo do job publish). O teste de capa do CI fica vermelho até a capa ser adicionada: veja docs/runbook.md, 2.2.1.";
+
+const COVER_DIR = "public/ilustracoes/posts";
+const COVER_MAX_IN = 2 * 1024 * 1024;
+const COVER_MAX_OUT = 400 * 1024;
+const ENCODER = fileURLToPath(
+  new URL("./images/encode-cover.ts", import.meta.url),
+);
+
+// Whether the commits base..head add the post content/guias/<slug>.mdx or
+// content/noticias/<slug>.mdx (the same range verifyCommits checks).
+export function addsPost(
+  base: string,
+  head: string,
+  slug: string,
+  cwd?: string,
+): boolean {
+  const posts = ["guias", "noticias"].map((d) => `content/${d}/${slug}.mdx`);
+  return changedEntries(base, cwd, head).some(
+    (e) => e.status === "A" && posts.includes(e.path),
+  );
+}
+
+// The image service's bytes are untrusted: a JPEG (FF D8 FF), at most 2 MB.
+export function checkCover(bytes: Buffer, max = COVER_MAX_IN): void {
+  if (bytes[0] !== 0xff || bytes[1] !== 0xd8 || bytes[2] !== 0xff)
+    throw new CoverError("not a JPEG");
+  if (bytes.length > max)
+    throw new CoverError(
+      max >= 1024 * 1024
+        ? `larger than ${max / 1024 / 1024} MB`
+        : `larger than ${max / 1024} KB`,
+    );
+}
+
+// Adds the cover to an agent branch that verifyCommits already passed, as
+// one commit of the publisher's own on top of it: the image is checked,
+// re-encoded by scripts/images/encode-cover.ts (a child process with no
+// token in its environment and a timeout), and committed with plumbing on a
+// temporary index, so the publish checkout, its index and the agent's
+// commits stay as they are, and no hook or attribute filter runs. Returns the new head, or
+// undefined when there is no file. Throws CoverError on any refusal,
+// including a re-encoded image over maxBytes (400 KB by default).
+export function addCover(
+  branch: string,
+  slug: string,
+  file: string,
+  botId: string | undefined,
+  cwd?: string,
+  maxBytes = COVER_MAX_OUT,
+): string | undefined {
+  if (!existsSync(file)) return undefined;
+  if (!SLUG.test(slug)) throw new CoverError("bad slug");
+  const path = posix.join(COVER_DIR, `${slug}.jpg`);
+  if (posix.dirname(path) !== COVER_DIR) throw new CoverError("bad path");
+  if (!botId || !/^[1-9][0-9]*$/.test(botId))
+    throw new CoverError("BOT_ID missing");
+  const st = lstatSync(file);
+  if (!st.isFile()) throw new CoverError("not a regular file");
+  if (st.size > COVER_MAX_IN) throw new CoverError("larger than 2 MB");
+  checkCover(readFileSync(file));
+
+  const head = git(
+    ["rev-parse", "--verify", `refs/heads/${branch}^{commit}`],
+    cwd,
+  );
+  let exists = true;
+  try {
+    git(["cat-file", "-e", `${head}:${path}`], cwd);
+  } catch {
+    exists = false;
+  }
+  if (exists) throw new CoverError(`${branch} already has ${path}`);
+
+  const tmp = mkdtempSync(join(tmpdir(), "cover-"));
+  try {
+    const out = join(tmp, "cover.jpg");
+    try {
+      execFileSync(process.execPath, [ENCODER, file, out], {
+        // No token, nothing from the job: only what the decoder needs.
+        env: { NODE_ENV: "production" },
+        stdio: ["ignore", "ignore", "pipe"],
+        timeout: 60_000,
+      });
+    } catch {
+      throw new CoverError("could not re-encode the image");
+    }
+    const encoded = readFileSync(out);
+    checkCover(encoded, maxBytes);
+
+    const name = "letsgo-bot[bot]";
+    const email = `${botId}+letsgo-bot[bot]@users.noreply.github.com`;
+    const env: NodeJS.ProcessEnv = {
+      ...process.env,
+      GIT_INDEX_FILE: join(tmp, "index"),
+      GIT_AUTHOR_NAME: name,
+      GIT_AUTHOR_EMAIL: email,
+      GIT_COMMITTER_NAME: name,
+      GIT_COMMITTER_EMAIL: email,
+    };
+    const blob = git(["hash-object", "-w", "--no-filters", out], cwd);
+    git(["read-tree", head], cwd, env);
+    git(
+      ["update-index", "--add", "--cacheinfo", `100644,${blob},${path}`],
+      cwd,
+      env,
+    );
+    const tree = git(["write-tree"], cwd, env);
+    const sha = git(
+      [
+        "commit-tree",
+        "--no-gpg-sign",
+        tree,
+        "-p",
+        head,
+        "-m",
+        `chore(content): add the cover for ${slug}`,
+      ],
+      cwd,
+      env,
+    );
+    // The new commit adds exactly the cover, as a regular file.
+    const entries = changedEntries(head, cwd, sha);
+    if (
+      entries.length !== 1 ||
+      entries[0]?.path !== path ||
+      entries[0]?.mode !== "100644"
+    )
+      throw new CoverError("the cover commit changes more than the cover");
+    git(["update-ref", `refs/heads/${branch}`, sha, head], cwd);
+    return sha;
+  } finally {
+    rmSync(tmp, { recursive: true, force: true });
+  }
 }
 
 export type Call = {
@@ -373,6 +534,7 @@ export function publish(agent: string, env: Env, deps: Deps): string[] {
   const bundle = join(dir, "agent.bundle");
   const base = () => git(["rev-parse", "HEAD"], deps.cwd);
   const calls: Call[] = [];
+  const notes: string[] = [];
   let push: { sha: string; branch: string } | undefined;
   let pr: Call | undefined;
 
@@ -395,9 +557,44 @@ export function publish(agent: string, env: Env, deps: Deps): string[] {
     );
     const sha = verifyCommits(base(), branch, deps.cwd);
     push = { sha, branch };
-    const body = new RegExp(`\\bCloses #${n}\\b`).test(out.body)
+    // After the agent's commits passed: the cover is the publisher's own
+    // commit, outside content/ and data/, so it is never run through
+    // verifyCommits. A cover problem never stops the post; it is named in the
+    // summary and in the PR body. COVER_FILE is set whenever the cover job
+    // ran, so a missing file means it made no image.
+    let coverMissing = false;
+    if (env.COVER_FILE)
+      try {
+        // The cover is named by the slug: the agent's commits must add the
+        // post with that name.
+        if (!addsPost(base(), sha, out.slug, deps.cwd))
+          throw new CoverError(
+            `no post file content/(guias|noticias)/${out.slug}.mdx in the branch`,
+          );
+        const head = addCover(
+          branch,
+          out.slug,
+          env.COVER_FILE,
+          env.BOT_ID,
+          deps.cwd,
+        );
+        if (!head)
+          throw new CoverError("the cover job made no image (see its log)");
+        push = { sha: head, branch };
+        notes.push(`added the cover ${COVER_DIR}/${out.slug}.jpg`);
+      } catch (error) {
+        const reason =
+          error instanceof CoverError
+            ? error.message
+            : "unexpected error adding it";
+        notes.push(`warning: no cover: ${reason}`);
+        coverMissing = true;
+        if (!(error instanceof CoverError)) console.error(error);
+      }
+    const closes = new RegExp(`\\bCloses #${n}\\b`).test(out.body)
       ? out.body
       : `Closes #${n}\n\n${out.body}`;
+    const body = coverMissing ? `${closes}\n\n${COVER_NOTE}` : closes;
     pr = planPr(repo, {
       title: `feat(content): ${out.slug}`,
       head: branch,
@@ -437,6 +634,7 @@ export function publish(agent: string, env: Env, deps: Deps): string[] {
     deps.push(push.sha, push.branch);
     done.push(`pushed ${push.branch} at ${push.sha}`);
   }
+  done.push(...notes);
   if (pr) {
     try {
       deps.api(pr);

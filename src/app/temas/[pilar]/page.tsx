@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { postCover } from "@/lib/post-covers";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { WRAP } from "@/components/home/SectionHead";
@@ -59,6 +60,7 @@ export default async function PilarPage({ params }: Props) {
     date: p.date,
     readingMinutes: p.readingMinutes,
     url: p.url,
+    cover: postCover(p.slug, p.coverAlt)?.src,
     level: p.level,
   }));
   const pillars = getPillars();

@@ -10,6 +10,8 @@ export type PostSummary = {
   date: string;
   readingMinutes: number;
   url: string;
+  // Cover image path, resolved on the server (see post-covers.ts).
+  cover?: string;
 };
 
 export type PostFilters = {

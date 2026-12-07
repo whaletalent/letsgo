@@ -35,8 +35,9 @@ Expect up to 5 issues labelled `pauta-proposta` and `agente`, opened by
 
 ### 2.2 Redator
 
-The redator has four jobs: `prepare` (daily cap, queue, `em-redacao` label),
+The redator has five jobs: `prepare` (daily cap, queue, `em-redacao` label),
 `write` (the agent, read-only, commits locally and writes `.agent/pr.json`),
+`cover` (draws the post's cover image; the only job with the Cloudflare keys),
 `publish` (checks the bundle and commits, pushes, opens the PR) and `rollback`
 (puts the issue back in the queue if no PR came out).
 
@@ -66,6 +67,62 @@ The redator has four jobs: `prepare` (daily cap, queue, `em-redacao` label),
    opened fewer than 2 PRs in the current UTC day. It counts every PR by
    `letsgo-bot[bot]`, manutenção PRs included. A third dispatch the same day
    must stop in `prepare` ("daily PR cap reached").
+
+### 2.2.1 Covers
+
+The `cover` job runs `node scripts/images/cover.ts <pr.json> <out.jpg>`, which
+calls `scripts/images/generate.py` with `-m flux-1-schnell`, and uploads the
+`cover-image` artifact. `publish` re-encodes it (1024x1024 JPEG, at most
+400 KB) and adds one bot commit. The keys are in `docs/agents-setup.md`, step 5.
+
+**Local test.** Put `CF_ACCOUNT_ID` and `CF_API_TOKEN` in a local, untracked
+`.env` (see `.env.example`). Once, install the generator's dependencies in a
+venv (ignored by git), as the `cover` job does:
+
+```bash
+python3 -m venv .venv-images && .venv-images/bin/pip install --require-hashes -r scripts/images/requirements.txt
+```
+
+Then run the generator with that venv's python:
+
+```bash
+.venv-images/bin/python scripts/images/generate.py -o /tmp/x.jpg -m flux-1-schnell -- "<prompt>"
+```
+
+The full local path, from a redator `.agent/pr.json` (`cover.ts` calls
+`python3`, so the venv goes first on `PATH`; `--env-file` gives it the keys,
+which it checks before calling the generator):
+
+```bash
+PATH="$PWD/.venv-images/bin:$PATH" node --env-file=.env scripts/images/cover.ts .agent/pr.json /tmp/cover.jpg
+```
+
+**First-run check in CI.** After the redator's first PR:
+
+- the `cover` job is green and the run has a `cover-image` artifact;
+- the PR has exactly one commit `chore(content): add the cover for <slug>`, by
+  the bot, touching only `public/ilustracoes/posts/<slug>.jpg`;
+- `check-paths` is green;
+- the post shows the cover in the preview, or after the merge.
+
+**A cover is missing** (no Cloudflare secrets, generation failed or was
+refused, or the branch has no post named by the slug). The PR still opens,
+but `checks` is red on "every published post has a cover" until one is added.
+The `publish` job summary shows the reason as a `warning: no cover: ...` line
+(`the cover job made no image (see its log)` when the `cover` job made none;
+its log then has the `::warning::`, for example the missing secrets), and the
+PR body ends with a `## Capa` note saying the PR came out without a cover. Fix
+it in one of two ways:
+
+- preferred: generate it locally with the commands above, then commit the JPEG
+  at exactly `public/ilustracoes/posts/<slug>.jpg` on the PR branch (1024x1024
+  JPEG, at most 400 KB; `check-paths` accepts exactly one added file there);
+- or, in a separate PR to `main` (not on the `agent/*` branch, where
+  `check-paths` refuses changes to `src/` and other files under `public/`),
+  add both the image file under `public/ilustracoes/` and its `POST_COVERS`
+  entry for the slug in `src/lib/illustrations.ts` (the "every illustration
+  file exists" test needs the file). After it merges, update the agent branch
+  from `main`.
 
 ### 2.3 Checador
 

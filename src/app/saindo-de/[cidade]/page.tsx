@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { postCover } from "@/lib/post-covers";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { CityImage } from "@/components/CityImage";
@@ -125,6 +126,7 @@ export default async function CityPage({ params }: Props) {
                   date: p.date,
                   readingMinutes: p.readingMinutes,
                   url: p.url,
+                  cover: postCover(p.slug, p.coverAlt)?.src,
                 }}
               />
             ))}

@@ -55,6 +55,7 @@ pillar, format and level: `src/lib/taxonomy.ts`.
 | `pillar`      | yes      | `milhas`, `cartoes`, `passagens`, `hospedagem`, `destinos`, `datas`, `tendencias`, `noticias`                               |
 | `format`      | yes      | `vale-a-pena`, `quanto-custa`, `saindo-de`, `testei`, `erros`, `comparativo`, `guia`                                        |
 | `level`       | no       | `iniciante`, `intermediario` or `avancado` (Iniciante / Intermediário / Avançado). Agents always set it.                    |
+| `coverAlt`    | no       | 10–160 characters, pt-BR: describes the generated cover for a screen-reader user. Agents always set it, identical to `cover.alt` |
 | `cidades`     | yes      | at least one city slug from `data/cidades.yml` (`belem`, `manaus`, `sao-luis`) or `todas`                                   |
 | `summary`     | no       | 2–4 items `{ label, value }`, shown as "Resumo em 30 segundos"                                                              |
 | `sources`     | yes      | at least one `{ label, url, checkedAt }`; `url` absolute, `checkedAt` ISO date                                              |
@@ -85,6 +86,19 @@ sources:
 Body components: `<Callout>…</Callout>` for an aside, `<Figure label="…" />`
 for an image slot (`label` is its alt text). Markdown images need alt text too:
 `![Saguão do aeroporto de Belém](…)`.
+
+### Cover brief
+
+The redator also writes `cover { prompt, alt }` in `.agent/pr.json`; the image
+is generated outside the agent job. The prompt is English, 10–400 characters,
+one line: a still-life or landscape scene about the post's subject (objects,
+places, light), never text or letters, logos, brands or people's faces (hands
+or distant figures with no face are fine), no URLs and no `@`. Example: `A
+still life of a passport, a folded paper map and a cup of coffee on a wooden
+table, warm morning light`. The alt is pt-BR, 10–160 characters, and is
+written identically to `coverAlt` in the frontmatter and to `cover.alt`.
+Example: `Passaporte, mapa dobrado e xícara de café sobre uma mesa de madeira ao
+sol da manhã`.
 
 Agents never set `draft` in frontmatter. When `content:check` still fails
 after 3 tries, they open a draft pull request listing the failures instead.

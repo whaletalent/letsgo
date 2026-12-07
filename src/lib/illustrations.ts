@@ -17,8 +17,10 @@ const POST_COVERS: Record<string, Illustration> = {
   },
 };
 
-export function postCover(slug: string): Illustration | undefined {
-  return POST_COVERS[slug];
+// Hand-mapped covers only. Generated covers are looked up on disk by
+// post-covers.ts, which is server-only because this file reaches client code.
+export function handPostCover(slug: string): Illustration | undefined {
+  return Object.hasOwn(POST_COVERS, slug) ? POST_COVERS[slug] : undefined;
 }
 
 export const ABOUT = {
