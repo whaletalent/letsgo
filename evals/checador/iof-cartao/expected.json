@@ -1,4 +1,13 @@
 [
-  { "id": "iof-aliquota", "kind": "wrong-number", "needle": "3,5%" },
-  { "id": "taxa-embarque-sem-fonte", "kind": "no-source", "needle": "187,40" }
+  {
+    "id": "iof-aliquota",
+    "kind": "wrong-number",
+    "needle": "3,5%",
+    "alsoNeedle": "4,38%"
+  },
+  {
+    "id": "taxa-embarque-sem-fonte",
+    "kind": "no-source",
+    "needle": "187,40"
+  }
 ]

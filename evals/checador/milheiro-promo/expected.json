@@ -1,4 +1,14 @@
 [
-  { "id": "milheiro-arredondado", "kind": "rounded-up", "needle": "R$ 30" },
-  { "id": "milhas-desatualizado", "kind": "outdated-price", "needle": "12.500" }
+  {
+    "id": "milheiro-arredondado",
+    "kind": "rounded-up",
+    "needle": "R$ 30",
+    "alsoNeedle": "28,70"
+  },
+  {
+    "id": "milhas-desatualizado",
+    "kind": "outdated-price",
+    "needle": "12.500",
+    "alsoNeedle": "15.000"
+  }
 ]

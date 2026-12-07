@@ -1,4 +1,13 @@
 [
-  { "id": "anuidade", "kind": "wrong-number", "needle": "R$ 480" },
-  { "id": "bonus-sem-fonte", "kind": "no-source", "needle": "40.000" }
+  {
+    "id": "anuidade",
+    "kind": "wrong-number",
+    "needle": "R$ 480",
+    "alsoNeedle": "R$ 540"
+  },
+  {
+    "id": "bonus-sem-fonte",
+    "kind": "no-source",
+    "needle": "40.000"
+  }
 ]

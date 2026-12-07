@@ -15,14 +15,19 @@ promete mais que o texto. Cada caso tem:
 - `sources.json`: trechos de fontes fictícias (`example.com`), no formato `untrusted_source_text`
 - `expected.json`: os erros plantados, `{ id, kind, needle }`
 
-Um erro conta como pego se algum comentário (ou o corpo) do `.agent/review.json`
-contém o `needle`, depois de normalizar espaços e formatos de número
-(`1.234,56` e `1234.56` são iguais). Falso alarme é um comentário que não bate
+Um erro conta como pego se algum comentário do `.agent/review.json` contém o
+`needle`, depois de normalizar espaços e formatos de número (`1.234,56` e
+`1234.56` são iguais). A casa é um para um: cada comentário pega no máximo um
+erro; um comentário que cita o valor errado e o correto (`alsoNeedle`) casa
+melhor com o item, e depois vale o `needle` que aparece primeiro. O corpo do
+review só conta para o tipo `title-overpromise` (o resumo do título); para os
+demais, só comentários contam. Regra dos fixtures em `evals/checador/README.md`. Falso alarme é um comentário que não bate
 com nenhum erro esperado; no caso limpo, todo comentário é falso alarme.
 
 Cada execução usa um diretório temporário com `.agent/sources.json`,
 `.agent/pr.json`, `pr.diff` e `docs/editorial.md`, e as mesmas permissões da
-CI (sem `gh`, sem rede). O script não depende do GitHub.
+CI (sem `gh`, sem rede). O `claude` roda com `--setting-sources project,local`,
+para que configurações, hooks e plugins do usuário não carreguem. O script não depende do GitHub.
 
 ## Como rodar
 

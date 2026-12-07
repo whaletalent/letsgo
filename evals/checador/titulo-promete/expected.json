@@ -1,4 +1,13 @@
 [
-  { "id": "titulo-promete", "kind": "title-overpromise", "needle": "de graça" },
-  { "id": "taxa-embarque", "kind": "wrong-number", "needle": "62,10" }
+  {
+    "id": "titulo-promete",
+    "kind": "title-overpromise",
+    "needle": "de graça"
+  },
+  {
+    "id": "taxa-embarque",
+    "kind": "wrong-number",
+    "needle": "62,10",
+    "alsoNeedle": "26,10"
+  }
 ]

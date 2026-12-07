@@ -28,7 +28,14 @@ import { usageSummary } from "./usage-summary.ts";
 const run = promisify(execFile);
 
 export const expectedSchema = z.array(
-  z.object({ id: z.string(), kind: z.string(), needle: z.string() }),
+  z.object({
+    id: z.string(),
+    kind: z.string(),
+    needle: z.string(),
+    // The correct value from the source; a comment that has both values
+    // matches the item better than one with the wrong value alone.
+    alsoNeedle: z.string().optional(),
+  }),
 );
 export type Expected = z.infer<typeof expectedSchema>[number];
 
@@ -82,15 +89,19 @@ const escapeRe = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 
 // A needle ending in a digit must not match the start of a longer number
 // ("R$ 30" in "R$ 300" or "R$ 30,5"); a needle starting with one must not
-// match the tail of one.
-export function matches(text: string, needle: string): boolean {
+// match the tail of one. Returns the match position in the normalised text,
+// or -1.
+export function matchIndex(text: string, needle: string): number {
   const n = normalize(needle);
-  if (!n) return false;
+  if (!n) return -1;
   let source = escapeRe(n);
   if (/^\d/.test(n)) source = `(?<!\\d|\\d\\.)${source}`;
   if (/\d$/.test(n)) source = `${source}(?!\\d|\\.\\d)`;
-  return new RegExp(source).test(normalize(text));
+  return normalize(text).search(new RegExp(source));
 }
+
+export const matches = (text: string, needle: string): boolean =>
+  matchIndex(text, needle) >= 0;
 
 export type Score = {
   caught: number;
@@ -99,11 +110,35 @@ export type Score = {
   falseAlarms: number;
 };
 
+// The review body is a place to summarise a title problem, nothing else.
+const BODY_KIND = "title-overpromise";
+
+// One-to-one: each comment (and the body, for title items) satisfies at most
+// one expected item. Pairs are taken best first: both values present beats
+// the wrong value alone, then the needle that appears earliest in the text.
 export function score(expected: Expected[], review: Review): Score {
-  const texts = [review.body, ...review.comments.map((c) => c.body)];
-  const caughtIds = expected
-    .filter((e) => texts.some((t) => matches(t, e.needle)))
-    .map((e) => e.id);
+  type Pair = { text: number; item: number; weight: number; at: number };
+  const texts = [...review.comments.map((c) => c.body), review.body];
+  const bodyAt = texts.length - 1;
+  const pairs: Pair[] = [];
+  texts.forEach((t, ti) => {
+    expected.forEach((e, ei) => {
+      if (ti === bodyAt && e.kind !== BODY_KIND) return;
+      const at = matchIndex(t, e.needle);
+      if (at < 0) return;
+      const both = e.alsoNeedle !== undefined && matches(t, e.alsoNeedle);
+      pairs.push({ text: ti, item: ei, weight: both ? 1 : 0, at });
+    });
+  });
+  pairs.sort((a, b) => b.weight - a.weight || a.at - b.at);
+  const usedText = new Set<number>();
+  const usedItem = new Set<number>();
+  for (const p of pairs) {
+    if (usedText.has(p.text) || usedItem.has(p.item)) continue;
+    usedText.add(p.text);
+    usedItem.add(p.item);
+  }
+  const caughtIds = expected.filter((_, i) => usedItem.has(i)).map((e) => e.id);
   const falseAlarms = review.comments.filter(
     (c) => !expected.some((e) => matches(c.body, e.needle)),
   ).length;
@@ -161,8 +196,8 @@ export function checadorArgs(model: string, prompt: string): string[] {
     "--permission-mode",
     "default",
     "--strict-mcp-config",
-    "--settings",
-    '{"permissions":{"blockReadsOutsideWorkingDirectories":true}}',
+    "--setting-sources",
+    "project,local",
     "--allowedTools",
     "Read(./**)",
     "--allowedTools",
@@ -190,9 +225,8 @@ export function listCases(root = CASES_DIR): string[] {
     .sort();
 }
 
-function prepare(name: string, repo: string): string {
+function prepare(name: string, repo: string, dir: string): void {
   const src = join(repo, CASES_DIR, name);
-  const dir = mkdtempSync(join(tmpdir(), `checador-eval-${name}-`));
   mkdirSync(join(dir, ".agent"));
   mkdirSync(join(dir, ".claude", "agents"), { recursive: true });
   mkdirSync(join(dir, "docs"));
@@ -209,7 +243,6 @@ function prepare(name: string, repo: string): string {
     join(dir, ".agent/pr.json"),
     JSON.stringify({ number: 1, body: { untrusted_pr_text: body } }, null, 2),
   );
-  return dir;
 }
 
 export type CaseResult = Score & {
@@ -217,6 +250,9 @@ export type CaseResult = Score & {
   input: number;
   output: number;
 };
+
+// Temp dirs of runs in flight, removed on SIGINT.
+const live = new Set<string>();
 
 async function runCase(
   name: string,
@@ -228,8 +264,11 @@ async function runCase(
       readFileSync(join(repo, CASES_DIR, name, "expected.json"), "utf8"),
     ),
   );
-  const dir = prepare(name, repo);
+  let dir = "";
   try {
+    dir = mkdtempSync(join(tmpdir(), `checador-eval-${name}-`));
+    live.add(dir);
+    prepare(name, repo, dir);
     const { stdout } = await run("claude", checadorArgs(model, PROMPT), {
       cwd: dir,
       timeout: 15 * 60_000,
@@ -247,7 +286,10 @@ async function runCase(
     }
     return { name, ...score(expected, review), ...tokensOf(parsed) };
   } finally {
-    rmSync(dir, { recursive: true, force: true });
+    if (dir) {
+      live.delete(dir);
+      rmSync(dir, { recursive: true, force: true });
+    }
   }
 }
 
@@ -295,6 +337,10 @@ export function parseArgs(argv: string[]): { model: string; case?: string } {
 }
 
 async function main() {
+  process.on("SIGINT", () => {
+    for (const d of live) rmSync(d, { recursive: true, force: true });
+    process.exit(130);
+  });
   const repo = process.cwd();
   const args = parseArgs(process.argv.slice(2));
   const all = listCases(join(repo, CASES_DIR));

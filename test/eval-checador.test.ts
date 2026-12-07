@@ -46,13 +46,56 @@ test("score counts caught items and false alarms", () => {
   assert.equal(s.falseAlarms, 1);
 });
 
-test("a needle found only in the review body still counts as caught", () => {
-  const s = score(expected, {
+test("the review body only counts for title-overpromise items", () => {
+  const none = score(expected, {
     body: "O milheiro a R$ 30 está errado",
     comments: [],
   });
-  assert.deepEqual(s.caughtIds, ["e3"]);
+  assert.deepEqual(none.caughtIds, []);
+  const title: Expected[] = [
+    { id: "t", kind: "title-overpromise", needle: "de graça" },
+  ];
+  const s = score(title, {
+    body: "O título promete voar de graça",
+    comments: [],
+  });
+  assert.deepEqual(s.caughtIds, ["t"]);
+});
+
+const pair: Expected[] = [
+  { id: "a", kind: "outdated-price", needle: "12.500", alsoNeedle: "15.000" },
+  { id: "b", kind: "rounded-up", needle: "R$ 30", alsoNeedle: "28,70" },
+];
+
+test("one comment mentioning both needles catches exactly one item", () => {
+  const s = score(pair, {
+    body: "x",
+    comments: [{ body: "12.500 milhas × R$ 30 não batem com as fontes" }],
+  });
+  assert.equal(s.caught, 1);
   assert.equal(s.falseAlarms, 0);
+});
+
+test("two separate comments catch two items", () => {
+  const s = score(pair, {
+    body: "x",
+    comments: [
+      { body: "O milheiro de R$ 30 não bate com R$ 28,70." },
+      { body: "A tabela diz 15.000 milhas, não 12.500." },
+    ],
+  });
+  assert.deepEqual(s.caughtIds, ["a", "b"]);
+});
+
+test("a comment with the wrong and the correct value wins the item", () => {
+  const s = score(pair, {
+    body: "x",
+    comments: [
+      { body: "12.500 milhas e R$ 30" },
+      { body: "R$ 30 deveria ser R$ 28,70" },
+    ],
+  });
+  assert.deepEqual(s.caughtIds, ["a", "b"]);
 });
 
 test("on a clean case every comment is a false alarm", () => {
@@ -104,6 +147,8 @@ test("checadorArgs: no shell, no gh, no network, Read and Write confined", () =>
     "Edit(./.agent/*.json)",
   ]);
   assert.ok(!args.some((a) => /gh|WebFetch|Bash/.test(a)));
+  assert.equal(args[args.indexOf("--setting-sources") + 1], "project,local");
+  assert.ok(!args.includes("--settings"));
 });
 
 test("buildDiff makes a new-file diff of the post", () => {
