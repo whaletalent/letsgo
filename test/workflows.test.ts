@@ -40,11 +40,12 @@ const NARROW_GIT = [
   "Bash(git add data)",
   "Bash(git add content data)",
   "Bash(git commit -m *)",
-  "Bash(git status*)",
+  // Read-only git, exact: extra arguments (`--output=.npmrc`) could write files.
+  "Bash(git status)",
   "Bash(git diff)",
-  "Bash(git diff --stat*)",
-  "Bash(git diff --name-only*)",
-  "Bash(git log --oneline*)",
+  "Bash(git diff --stat)",
+  "Bash(git diff --name-only)",
+  "Bash(git log --oneline -20)",
 ];
 
 const ISSUE = "${{ needs.prepare.outputs.number }}";
@@ -146,6 +147,8 @@ const CI_ONLY_DENY = [
   "Bash(git commit *-F*)",
   "Bash(git commit *--file*)",
   "Bash(git commit *--template*)",
+  // No long options on a commit at all; the message comes only from -m.
+  "Bash(git commit *--*)",
   // npm flags (`--node-options=--require=…`) and interpreters run code.
   "Bash(npm *-*)",
   "Bash(npx:*)",
@@ -170,6 +173,9 @@ const CI_ONLY_DENY = [
   "Bash(git add *-f*)",
   "Bash(git add *--force*)",
   "Bash(git submodule:*)",
+  // Empty quotes splice a flag past the substring denies (`--out''put=`).
+  "Bash(*''*)",
+  'Bash(*""*)',
 ];
 
 // Denies that .claude/settings.json must hold (mirrored from the workflows).
@@ -274,7 +280,7 @@ const WRITE_TOKEN = "${{ steps.app-write.outputs.token }}";
 
 // Read-only GitHub commands the agents may run, and nothing else under Bash.
 const ALLOWED_BASH =
-  /^Bash\((gh issue list:\*|gh pr diff \$\{\{ github\.event\.pull_request\.number \}\}|git (checkout -b agent\/\*|add (content|data|content data)|commit -m \*|status\*|diff|diff --stat\*|diff --name-only\*|log --oneline\*)|npm run content:check)\)$/;
+  /^Bash\((gh issue list:\*|gh pr diff \$\{\{ github\.event\.pull_request\.number \}\}|git (checkout -b agent\/\*|add (content|data|content data)|commit -m \*|status|diff|diff --stat|diff --name-only|log --oneline -20)|npm run content:check)\)$/;
 const GH_WRITE =
   /gh (issue|pr) (create|edit|comment|review|close|merge|reopen|delete|ready)|gh (api|label|release|repo|workflow|secret)|git push/;
 
@@ -1078,3 +1084,91 @@ for (const name of ["redator", "manutencao"]) {
     }
   });
 }
+
+// git reads that write a file, or ask for more than the exact allowed forms.
+const GIT_WRITES = [
+  "git diff --name-only --output=.npmrc",
+  "git diff --name-only --relative=content --output=.npmrc",
+  "git diff --stat --out''put=x",
+  'git diff --stat --out""put=x',
+  "git log --oneline --output=x",
+  "git log --oneline -20 --output=x",
+  "git status --porcelain",
+  "git status --ignored",
+  "git commit -m x --template=.agent/t",
+  "git commit -m x --pathspec-from-file=.agent/p",
+];
+
+for (const name of ["redator", "manutencao"]) {
+  test(`${name}: git reads are exact; extra arguments are refused`, () => {
+    const args = argv(String(claudeStep(load(name)).with?.claude_args));
+    const allow = list(flag(args, "--allowedTools"));
+    const deny = list(flag(args, "--disallowedTools"));
+    // In a shell-quoted 'Bash(*''*)' the quotes would close and reopen, and
+    // the rule would become Bash(**). The rule must sit in double quotes.
+    const raw = String(claudeStep(load(name)).with?.claude_args);
+    assert.ok(raw.includes(`"Bash(*''*)"`));
+    assert.ok(!raw.includes(`'Bash(*''*)'`));
+    for (const rule of allow)
+      if (/^Bash\(git (status|diff|log)/.test(rule))
+        assert.doesNotMatch(rule, /\*/, `${name}: wildcard in ${rule}`);
+    for (const cmd of GIT_WRITES) {
+      const allowed =
+        allow.some((r) => matches(r, cmd)) &&
+        !deny.some((r) => matches(r, cmd));
+      assert.ok(!allowed, `${name}: allowed: ${cmd}`);
+    }
+    // Writes via --output and quote-spliced flags hit a deny, not only a
+    // missing allow.
+    for (const cmd of GIT_WRITES.filter((c) => /out|''|""|commit/.test(c)))
+      assert.ok(
+        deny.some((r) => matches(r, cmd)),
+        `${name}: not denied: ${cmd}`,
+      );
+  });
+
+  test(`${name}: the workspace is checked after the agent`, () => {
+    const { job, after } = agentJob(load(name));
+    const check = after.find(
+      (s) => s.name === "Check the workspace after the agent",
+    );
+    assert.ok(check, "workspace check");
+    assert.equal(check.if, "always()");
+    const run = String(check.run);
+    assert.match(run, /core\.fsmonitor=false/);
+    assert.match(run, /core\.hooksPath=\/dev\/null/);
+    assert.match(
+      run,
+      /status --porcelain=v1 -z --ignored --ignore-submodules=all/,
+    );
+    assert.match(
+      run,
+      /content\/\* \| data\/\* \| \.agent\/\* \| \.velite\/\*\) ;;/,
+    );
+    assert.match(run, /exit "\$bad"/);
+    assert.doesNotMatch(run, /\bnpm\b|\bnpx\b|\bnode\b/);
+    // Before the output is collected and uploaded.
+    const at = (s: Step | undefined) => job.steps.indexOf(s!);
+    const collect = after.find((s) => s.name === "Collect the agent's output");
+    const upload = after.find((s) =>
+      s.uses?.startsWith("actions/upload-artifact@"),
+    );
+    assert.ok(at(check) < at(collect) && at(check) < at(upload));
+    // The baseline is taken before the agent, the same way.
+    const tools = job.steps.find((s) => s.id === "tools");
+    assert.match(
+      String(tools?.run),
+      /status --porcelain=v1 -z --ignored --ignore-submodules=all > "\$RUNNER_TEMP\/agent-tools\/status-before"/,
+    );
+  });
+}
+
+test("every agent job checks the workspace after the agent", () => {
+  for (const name of Object.keys(AGENTS)) {
+    const { after } = agentJob(load(name));
+    const check = after.find(
+      (s) => s.name === "Check the workspace after the agent",
+    );
+    assert.equal(check?.if, "always()", name);
+  }
+});

@@ -68,6 +68,8 @@ jobs:
           mkdir -p "$RUNNER_TEMP/agent-tools"
           cp scripts/usage-summary.ts "$RUNNER_TEMP/agent-tools/"
           echo "base=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
+          # The workspace as it is before the agent, for the check after it.
+          git -c core.fsmonitor=false -c core.hooksPath=/dev/null status --porcelain=v1 -z --ignored --ignore-submodules=all > "$RUNNER_TEMP/agent-tools/status-before"
 
       # The session runs as the pauteiro agent (--agent), so --max-turns bounds all
       # of its work. --permission-mode default denies anything not allowed below
@@ -196,6 +198,7 @@ jobs:
             --disallowedTools 'Bash(git commit *-F*)'
             --disallowedTools 'Bash(git commit *--file*)'
             --disallowedTools 'Bash(git commit *--template*)'
+            --disallowedTools 'Bash(git commit *--*)'
             --disallowedTools 'Bash(npm *-*)'
             --disallowedTools 'Bash(npx:*)'
             --disallowedTools 'Bash(node:*)'
@@ -212,6 +215,42 @@ jobs:
             --disallowedTools 'Bash(git add *-f*)'
             --disallowedTools 'Bash(git add *--force*)'
             --disallowedTools 'Bash(git submodule:*)'
+            --disallowedTools "Bash(*''*)"
+            --disallowedTools 'Bash(*""*)'
+
+      # Trusted, after the agent: nothing outside content/, data/ and .agent/
+      # may be new or changed (.velite/ is content:check's own output). git runs
+      # with fsmonitor and hooks off and skips submodules, so nothing the agent
+      # wrote runs here. A failure fails the job, so nothing is uploaded or
+      # published.
+      - name: Check the workspace after the agent
+        if: always()
+        run: |
+          set -euo pipefail
+          after="$RUNNER_TEMP/agent-tools/status-after"
+          git -c core.fsmonitor=false -c core.hooksPath=/dev/null status --porcelain=v1 -z --ignored --ignore-submodules=all > "$after"
+          declare -A before=()
+          while IFS= read -r -d '' e; do before["$e"]=1; done < "$RUNNER_TEMP/agent-tools/status-before"
+          bad=0
+          next_is_path=0
+          while IFS= read -r -d '' e; do
+            if [[ $next_is_path -eq 1 ]]; then
+              path="$e"
+              next_is_path=0
+            else
+              path="${e:3}"
+              [[ "${e:0:2}" == *[RC]* ]] && next_is_path=1
+            fi
+            [[ -n "${before["$e"]:-}" ]] && continue
+            case "$path" in
+              content/* | data/* | .agent/* | .velite/*) ;;
+              *)
+                echo "Changed outside content/, data/ and .agent/: $path" >> "$GITHUB_STEP_SUMMARY"
+                bad=1
+                ;;
+            esac
+          done < "$after"
+          exit "$bad"
 
       - name: Usage summary
         if: always() && steps.claude.outcome != 'skipped'

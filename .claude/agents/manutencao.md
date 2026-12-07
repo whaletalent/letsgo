@@ -26,6 +26,8 @@ You are the manutenção agent of letsGo. Once a month you keep the published co
 
 Your GitHub token can only read: you commit locally, and a later step checks your branch, pushes it and opens the PR and the issue.
 
+To look at your work, use only these exact git commands, with no extra arguments: `git status`, `git diff`, `git diff --stat`, `git diff --name-only`, `git log --oneline -20`. Any other form is refused.
+
 1. `git checkout -b agent/manutencao-<YYYY-MM>`, with the current year and month.
 2. Broken links: replace each with the current official URL, checked with WebFetch. If none exists, remove the link but keep the text.
 3. Stale data: refresh each item in `data/` from its official source with WebFetch; update the value, the source and `checkedAt`. Never touch `data/generated/`.
