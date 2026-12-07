@@ -316,11 +316,12 @@ const ALLOWED_BASH =
 const GH_WRITE =
   /gh (issue|pr) (create|edit|comment|review|close|merge|reopen|delete|ready)|gh (api|label|release|repo|workflow|secret)|git push/;
 
-// redator's publish waits for the cover job and runs whether it made a cover
-// or failed; it is skipped when write did not succeed or the run was
-// cancelled (!cancelled(), never always(): a cancel must not publish).
+// redator's publish waits for the cover job and runs whatever its result
+// (success, failure, or cancelled by its timeout: the post never waits on its
+// cover); cover is skipped only when write failed, which skips publish too.
+// A cancelled run publishes nothing (!cancelled(), never always()).
 const REDATOR_PUBLISH_IF =
-  "${{ !cancelled() && needs.write.result == 'success' && (needs.cover.result == 'success' || needs.cover.result == 'failure') }}";
+  "${{ !cancelled() && needs.write.result == 'success' }}";
 // The Cloudflare keys, and the only place they may appear.
 const CF_ENV: Record<string, string> = {
   CF_ACCOUNT_ID: "${{ secrets.CF_ACCOUNT_ID }}",
@@ -1577,6 +1578,9 @@ test("redator: the cover job makes the image with the Cloudflare keys only", () 
   // A cancelled run never publishes (always() would ignore the cancel).
   assert.match(String(publish.if), /!cancelled\(\)/);
   assert.doesNotMatch(String(publish.if), /always\(\)/);
+  // The cover's result is not a condition: a cover job that times out
+  // (cancelled) must not drop the post.
+  assert.doesNotMatch(String(publish.if), /needs\.cover/);
   // rollback still runs when publish is skipped (cancelled or not).
   assert.match(String(wf.jobs.rollback.if), /^always\(\) && /);
 });

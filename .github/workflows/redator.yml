@@ -470,13 +470,14 @@ jobs:
 
   # A fresh runner: a trusted checkout of the base, the agent's output as
   # untrusted data in $RUNNER_TEMP, and the only write token of the run.
-  # Waits for the cover job and runs whether it made a cover or failed; it is
-  # skipped when write did not succeed (cover is skipped then too) or the run
-  # was cancelled.
+  # Waits for the cover job and runs whatever its result: a made cover, a
+  # failure, or a timeout (cancelled) all publish the post. Cover is skipped
+  # only when write did not succeed, and publish is skipped then too, as it
+  # is when the run was cancelled.
   publish:
     needs: [prepare, write, cover]
     # !cancelled(), not always(): a cancelled run publishes nothing.
-    if: ${{ !cancelled() && needs.write.result == 'success' && (needs.cover.result == 'success' || needs.cover.result == 'failure') }}
+    if: ${{ !cancelled() && needs.write.result == 'success' }}
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
