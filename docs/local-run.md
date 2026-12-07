@@ -137,7 +137,10 @@ claude --agent checador \
 ```
 
 `fetch-sources.ts --file` reads the table's aliases and quotes, and starts each
-source's excerpt with the paragraphs that contain the quoted passages.
+source's excerpt with the blocks that contain the quoted passages: paragraphs,
+list items, table rows (cells joined) and, for open-data APIs that answer JSON,
+one line per object. It honours the page's charset (some government pages are
+still ISO-8859-1).
 
 Output: `.agent/review.json`. Nothing is posted on the PR.
 

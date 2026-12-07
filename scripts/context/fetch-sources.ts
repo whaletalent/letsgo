@@ -26,6 +26,8 @@ export type GetPage = (url: string) => Promise<Page>;
 export const MAX_BYTES = 2 * 1024 * 1024;
 export const MAX_EXCERPT = 6000;
 const TIMEOUT_MS = 15_000;
+export const ACCEPT =
+  "text/html,application/xhtml+xml;q=0.9,application/json;q=0.8";
 const MAX_REDIRECTS = 3;
 
 function blockedV4(host: string): boolean {
@@ -127,7 +129,30 @@ export async function readCapped(res: Response): Promise<string> {
     }
     chunks.push(value);
   }
-  return Buffer.concat(chunks).toString("utf8");
+  return decodeBody(
+    Buffer.concat(chunks),
+    res.headers.get("content-type") ?? "",
+  );
+}
+
+/**
+ * Decodes a body with the charset of its content-type header, else the one a
+ * <meta> or XML declaration names near the top, else UTF-8. Pages such as
+ * Anbima's are still ISO-8859-1, and reading them as UTF-8 breaks every
+ * accented word (and so every quote with one).
+ */
+export function decodeBody(bytes: Uint8Array, contentType: string): string {
+  const head = Buffer.from(bytes.subarray(0, 2048)).toString("latin1");
+  const label =
+    /charset\s*=\s*["']?([\w-]+)/i.exec(contentType)?.[1] ??
+    /<meta[^>]+charset\s*=\s*["']?([\w-]+)/i.exec(head)?.[1] ??
+    /<\?xml[^>]+encoding\s*=\s*["']([\w-]+)/i.exec(head)?.[1] ??
+    "utf-8";
+  try {
+    return new TextDecoder(label).decode(bytes);
+  } catch {
+    return new TextDecoder("utf-8").decode(bytes);
+  }
 }
 
 export const realGet: GetPage = async (url) => {
@@ -141,7 +166,8 @@ export const realGet: GetPage = async (url) => {
         redirect: "manual",
         signal: controller.signal,
         headers: {
-          accept: "text/html,application/xhtml+xml",
+          // Open-data APIs (Câmara, Senado) answer 406 to HTML only.
+          accept: ACCEPT,
           "user-agent": "letsgo-checker/1.0",
         },
       });
@@ -156,7 +182,7 @@ export const realGet: GetPage = async (url) => {
         await res.body?.cancel();
         return { status: res.status, type, text: "", url: current };
       }
-      if (!/html/i.test(type)) {
+      if (!/html|json/i.test(type)) {
         // PDF or other: reject without downloading the body.
         await res.body?.cancel();
         return { status: res.status, type, text: "", url: current };
@@ -191,6 +217,114 @@ function normalize(text: string): string {
     .replace(/\.$/, "");
 }
 
+// Text blocks a quote can sit in. A table row is one block (its cells joined),
+// so "8/2/27 segunda-feira Carnaval" matches across cells.
+const BLOCKS =
+  "p, li, dt, dd, h1, h2, h3, h4, h5, h6, blockquote, caption, figcaption, pre";
+
+function clean(text: string | null | undefined): string {
+  return (text ?? "").replace(/\s+/g, " ").trim();
+}
+
+function blocksOf(root: ParentNode): string[] {
+  const out: string[] = [];
+  const all = Array.from(root.querySelectorAll(`tr, ${BLOCKS}`));
+  for (const el of all) {
+    if (el.tagName === "TR") {
+      // A layout table wraps the page in one row: keep only innermost rows.
+      if (el.querySelector("tr")) continue;
+      const cells = Array.from(el.querySelectorAll("th, td")).map((c) =>
+        clean(c.textContent),
+      );
+      out.push(cells.filter(Boolean).join(" "));
+      continue;
+    }
+    // Inside a row, the row already holds the text; and only the innermost
+    // block counts, so a list item's paragraph is not kept twice.
+    const row = el.closest("tr");
+    if (row && !row.querySelector("tr")) continue;
+    if (el.querySelector(BLOCKS)) continue;
+    out.push(clean(el.textContent));
+  }
+  return out.filter(Boolean);
+}
+
+// JSON (open-data APIs): one line per object, its plain fields joined, so a
+// date stays next to the event it dates ("dados.3: dataHora: …; despacho: …").
+function jsonBlocks(text: string): string[] {
+  const out: string[] = [];
+  const walk = (v: unknown, path: string) => {
+    if (!v || typeof v !== "object") return;
+    const parts: string[] = [];
+    for (const [k, child] of Object.entries(v)) {
+      if (child && typeof child === "object") {
+        walk(child, path ? `${path}.${k}` : k);
+      } else if (child !== null && child !== undefined && child !== "") {
+        parts.push(Array.isArray(v) ? String(child) : `${k}: ${String(child)}`);
+      }
+    }
+    if (parts.length) {
+      out.push(clean(`${path ? `${path}: ` : ""}${parts.join("; ")}`));
+    }
+  };
+  try {
+    walk(JSON.parse(text), "");
+  } catch {
+    return [];
+  }
+  return out;
+}
+
+// Each quote as its needles: the whole quote and its first QUOTE_PREFIX
+// characters. A quote under MIN_QUOTE characters would match almost
+// anything: skip it.
+function needlesOf(quotes: string[]): string[][] {
+  return quotes
+    .map(normalize)
+    .filter((q) => q.length >= MIN_QUOTE)
+    .map((q) => [q, q.slice(0, QUOTE_PREFIX)]);
+}
+
+const matches = (needles: string[], text: string) => {
+  const n = normalize(text);
+  return needles.some((q) => n.includes(q));
+};
+
+// Order: the first block for each quote (page order), so every quote has its
+// evidence before the cap even when a date matches dozens of rows; then the
+// other quoted blocks, then the ones with digits; within MAX_EXCERPT. `extra`
+// holds blocks from outside the main text, used for quotes the main text
+// lacks.
+function pick(
+  blocks: string[],
+  quotes: string[] = [],
+  extra: string[] = [],
+): string {
+  const perQuote = needlesOf(quotes);
+  const all = perQuote.flat();
+  const firsts = new Set<string>();
+  const pool = [...blocks];
+  for (const needles of perQuote) {
+    const hit =
+      blocks.find((t) => matches(needles, t)) ??
+      extra.find((t) => matches(needles, t));
+    if (hit === undefined) continue;
+    firsts.add(hit);
+    if (!pool.includes(hit)) pool.push(hit);
+  }
+  const first = pool.filter((t) => firsts.has(t));
+  const matched = blocks.filter((t) => matches(all, t));
+  const digits = blocks.filter((t) => /\d/.test(t));
+  const out: string[] = [];
+  for (const text of new Set([...first, ...matched, ...digits])) {
+    const room =
+      MAX_EXCERPT - codePoints(out.join("\n")) - (out.length ? 1 : 0);
+    if (room <= 0) break;
+    out.push(truncate(text, room));
+  }
+  return out.join("\n");
+}
+
 function excerptOf(htmlText: string, quotes: string[] = []): string {
   const { document } = parseHTML(htmlText);
   let root: ParentNode = document;
@@ -206,28 +340,11 @@ function excerptOf(htmlText: string, quotes: string[] = []): string {
   } catch {
     // fall back to the whole document
   }
-  // A quote under MIN_QUOTE characters would match almost anything: skip it.
-  const needles = quotes
-    .map(normalize)
-    .filter((q) => q.length >= MIN_QUOTE)
-    .flatMap((q) => [q, q.slice(0, QUOTE_PREFIX)]);
-  const paras = Array.from(root.querySelectorAll("p")).map((p) =>
-    (p.textContent ?? "").replace(/\s+/g, " ").trim(),
-  );
-  const matched = paras.filter((t) => {
-    const n = normalize(t);
-    return needles.some((q) => n.includes(q));
-  });
-  const digits = paras.filter((t) => /\d/.test(t) && !matched.includes(t));
-  const out: string[] = [];
-  for (const text of [...matched, ...digits]) {
-    if (!text) continue;
-    const room =
-      MAX_EXCERPT - codePoints(out.join("\n")) - (out.length ? 1 : 0);
-    if (room <= 0) break;
-    out.push(truncate(text, room));
-  }
-  return out.join("\n");
+  const blocks = blocksOf(root);
+  // Readability can drop a table or a side box that holds the quoted
+  // sentence: look for quotes in the whole page too.
+  const whole = root === document ? [] : blocksOf(document);
+  return pick(blocks, quotes, whole);
 }
 
 const fail = (url: string, reason: string): SourceExcerpt => ({
@@ -250,12 +367,11 @@ async function one(
     }
     const type = page.type.toLowerCase();
     if (type.includes("pdf")) return fail(url, "pdf");
-    if (!type.includes("html")) return fail(url, "unsupported type");
-    return {
-      url,
-      status: "ok",
-      excerpt: { untrusted_source_text: excerptOf(page.text, quotes) },
-    };
+    let text: string;
+    if (type.includes("json")) text = pick(jsonBlocks(page.text), quotes);
+    else if (type.includes("html")) text = excerptOf(page.text, quotes);
+    else return fail(url, "unsupported type");
+    return { url, status: "ok", excerpt: { untrusted_source_text: text } };
   } catch (error) {
     const message = (error as Error).message;
     if (message === "too large" || message === "blocked url") {
