@@ -77,9 +77,9 @@ opened by the bot. It only comments: it never approves, so the merge is yours.
 
 ### 2.4 Review and merge
 
-- [ ] Read the Pages preview or run `npm ci && npm run dev` on the branch and read the article.
+- [ ] Check out the PR branch, run `npm ci && npm run dev` and read the article.
 - [ ] Merge. The Deploy workflow publishes it.
-- [ ] Check that the article is live, present in `/rss.xml` and in the city feed (`/rss/<city>`).
+- [ ] Check that the article is live, present in `/rss.xml` and in the city feed (`/rss/<city>.xml`).
 
 ## 3. Locks
 
@@ -89,19 +89,25 @@ Run these during the dry run. Expected results:
 | --- | --- | --- |
 | Daily cap | Dispatch the redator a third time the same UTC day | `prepare` stops at the cap, no PR |
 | Fork PR | Open a PR from a fork that touches `content/` | The checador job is skipped, no agent runs |
-| Path guard | Push a hand-made `agent/test-1` branch that touches `package.json`, open a PR | `check-paths` fails (do not merge; delete the branch) |
-| Missing token | Delete `CLAUDE_CODE_OAUTH_TOKEN`, dispatch the redator, then restore it with `gh secret set CLAUDE_CODE_OAUTH_TOKEN` | `write` fails, no PR, `rollback` removes `em-redacao` |
+| Path guard | Push a hand-made `agent/test-1` branch that touches `package.json`, open a PR | `check-paths` fails (the checador also runs on this PR; do not merge. Close the PR and delete the branch: `git push origin --delete agent/test-1`) |
+| Missing token | Delete `CLAUDE_CODE_OAUTH_TOKEN`, dispatch the redator, then restore it with `gh secret set CLAUDE_CODE_OAUTH_TOKEN` | `write` fails, no PR. `prepare` already added `em-redacao` before the failure; `rollback` removes it |
 
-First-live-run confirmations from the security review. Open the redator `write`
-job, the "Run the agent" step, and look at the agent's tool calls. If the agent
-does not try these on its own, add a one-off line to the prompt in a throwaway
-branch asking it to try them, run, then discard the branch.
+First-live-run confirmations from the security review. They need a live agent
+session, so they are a **real run**, not a simulation. Read this before you start:
+
+- Use a dedicated test pitch issue that you label `aprovada` only for this test, so no real pitch is consumed.
+- Put the one-off prompt change (asking the agent to try the commands below) on a throwaway branch and dispatch **that branch**: `gh workflow run redator.yml --ref <throwaway>`. Without `--ref`, the dispatch runs `main` and tests nothing.
+- The run uses one approved issue and one slot of the daily cap, and adds `em-redacao`. If the agent succeeds, `publish` pushes `agent/<n>-...` and opens a real PR against the throwaway branch, because `BASE_BRANCH` is `github.ref_name`.
+- **Cleanup afterwards:** close any PR it opened, delete the `agent/<n>-...` branch and the throwaway branch (`git push origin --delete <branch>`), and restore the test issue's labels (remove `aprovada` and `em-redacao`, or close it).
+
+Then open the redator `write` job, the "Run the agent" step, and look at the
+agent's tool calls:
 
 - [ ] **`git diff --output=x` is refused.** The tool result says the command was denied (rule `Bash(*--output*)`), and no file `x` exists.
 - [ ] **Writing `content/.git/config` or `.agent/sub/.git` is refused.** The Write call is denied (`Write(**/.git/**)`). The step "Check the workspace after the agent" stays green.
 - [ ] **`cd` is refused.** The Bash call is denied (`Bash(cd *)`).
 - [ ] **`npm run content:check --node-options=…` is refused.** Denied by `Bash(npm *-*)`; only the exact `npm run content:check` runs.
-- [ ] **The workspace check fails the job on stray files.** In a throwaway branch of the workflow, make the agent step create a file outside `content/`, `data/` and `.agent/` (for example `touch notes.txt` in a step after the agent). The "Check the workspace after the agent" step fails with "Changed outside content/, data/ and .agent/: notes.txt" in the job summary, and no artifact is uploaded, so `publish` does not run.
+- [ ] **The workspace check fails the job on stray files.** This is the safer test, because the failed check blocks `publish`: nothing is pushed and no PR opens (still clean up the throwaway branch and labels). In the same kind of throwaway branch, make the agent step create a file outside `content/`, `data/` and `.agent/` (for example `touch notes.txt` in a step after the agent). The "Check the workspace after the agent" step fails with "Changed outside content/, data/ and .agent/: notes.txt" in the job summary, and no artifact is uploaded, so `publish` does not run.
 
 ## 4. Plan usage
 
