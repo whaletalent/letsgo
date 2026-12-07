@@ -1,7 +1,7 @@
 # Teste de modelo do checador (Sonnet x Opus)
 
 Decide qual modelo o agente `checador` usa em `.claude/agents/checador.md`.
-Hoje o modelo é `sonnet`. Este documento só vale depois de alguém rodar o teste.
+O modelo é `sonnet` (decidido em 2026-12-07, ver abaixo).
 
 ## O que é testado
 
@@ -50,13 +50,16 @@ Cole as linhas de total abaixo.
 
 | data | modelo | pegos (de 8) | falsos alarmes | tokens entrada | tokens saída |
 | --- | --- | --- | --- | --- | --- |
-|  | sonnet |  |  |  |  |
-|  | opus |  |  |  |  |
+| 2026-12-07 | sonnet | 8 | 3 | 151880 | 9518 |
+| 2026-12-07 | opus | 8 | 3 | 210631 | 11963 |
 
 ## Regra de decisão
 
 Manter **sonnet** se pegar os 8 erros plantados com no máximo 1 falso alarme
 (somando os 5 casos). Caso contrário, usar **opus**.
 
-Decisão: _pendente_. Depois de decidir, ajuste `model:` no frontmatter de
-`.claude/agents/checador.md` e registre a decisão aqui.
+Decisão (2026-12-07): **sonnet**, por escolha do dono, contra a regra acima.
+Nenhum dos dois modelos ficou em até 1 falso alarme, e o opus não reduziu os
+falsos alarmes (3 nos dois) e gastou cerca de 40% mais tokens de entrada. O
+`model:` de `.claude/agents/checador.md` continua `sonnet`. O próximo passo é
+reduzir os falsos alarmes pelo prompt e rodar o teste de novo.
