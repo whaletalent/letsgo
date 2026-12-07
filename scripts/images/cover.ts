@@ -2,12 +2,16 @@
 // redator workflow's cover job, the only job holding the Cloudflare keys, on
 // the agent's pr.json: untrusted data. The prompt is validated with the same
 // schema publish.ts uses (one line, no URL, no handle), gets the house style,
-// and goes to generate.py as one argument, never through a shell. The model
-// is fixed to the free one.
+// and goes to generate.py as one argument after argparse's "--", never
+// through a shell. The model is fixed to the free one.
 //
-// A cover is optional: no pr.json, no cover, an invalid file or a failed
-// generation all exit 0 with no image, and the post goes out without one.
-// Agent text never reaches the log, so it can't forge workflow commands.
+// A cover is optional: no pr.json, no cover, an invalid file, missing
+// Cloudflare secrets or a failed generation all exit 0 with no image, and
+// the post goes out without one (its PR stays red on the cover test until a
+// cover is added: docs/runbook.md, 2.2.1).
+// This script never prints agent text, so its own lines can't forge workflow
+// commands; the generator's error output, inherited by the log, may echo
+// provider text.
 //
 // usage: cover.ts <agent pr.json> <out jpg>
 import { execFileSync } from "node:child_process";
@@ -36,7 +40,11 @@ export type CoverDeps = {
   remove: (path: string) => void;
   exec: (file: string, args: string[]) => void;
   log: (message: string) => void;
+  /** The job's environment: only whether the Cloudflare secrets are set. */
+  env: Record<string, string | undefined>;
 };
+
+export const CF_SECRETS = ["CF_ACCOUNT_ID", "CF_API_TOKEN"] as const;
 
 export function runCover(
   prPath: string,
@@ -65,19 +73,28 @@ export function runCover(
     deps.log("::notice::cover: pr.json has no cover; no cover.");
     return 0;
   }
-  // The prompt is generate.py's first argument: one starting with "-" would
-  // be read as an option (another model, another output path).
+  // The prompt follows "--", so argparse never reads it as an option (another
+  // model, another output path). Refusing a leading "-" is defence in depth.
   if (cover.prompt.trim().startsWith("-")) {
     deps.log("::notice::cover: the cover prompt starts with '-'; no cover.");
     return 0;
   }
+  // Without the keys generate.py would only fail; say why, by name only.
+  const missing = CF_SECRETS.filter((k) => !deps.env[k]);
+  if (missing.length > 0) {
+    deps.log(
+      `::warning::cover: the repository secret(s) ${missing.join(" and ")} are not set (both CF_ACCOUNT_ID and CF_API_TOKEN are needed); no cover. The PR opens red on the cover test until a cover is added: docs/runbook.md, 2.2.1.`,
+    );
+    return 0;
+  }
   const args = [
     GENERATOR,
-    buildCoverPrompt(cover.prompt),
     "-o",
     outPath,
     "-m",
     COVER_MODEL,
+    "--",
+    buildCoverPrompt(cover.prompt),
   ];
   try {
     deps.exec("python3", args);
@@ -118,6 +135,7 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
         execFileSync(file, args, { stdio: "inherit" });
       },
       log: (m) => console.log(m),
+      env: process.env,
     }),
   );
 }

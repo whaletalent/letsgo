@@ -27,11 +27,15 @@ type Fake = CoverDeps & {
   logs: string[];
   files: Map<string, string>;
 };
+// The cover job's environment: both Cloudflare secrets set (fake values).
+const KEYS = { CF_ACCOUNT_ID: "acct", CF_API_TOKEN: "tok" };
 function fake(
   files: Record<string, string>,
   exec?: (file: string, args: string[], f: Fake) => void,
+  env: Record<string, string | undefined> = KEYS,
 ): Fake {
   const f: Fake = {
+    env,
     calls: [],
     logs: [],
     files: new Map(Object.entries(files)),
@@ -110,13 +114,15 @@ test("a valid cover runs the free generator once, without a shell", () => {
   assert.equal(runCover(PR, OUT, f), 0);
   assert.equal(f.calls.length, 1);
   assert.equal(f.calls[0].file, "python3");
+  // The prompt comes after argparse's "--": never read as an option.
   assert.deepEqual(f.calls[0].args, [
     GENERATOR,
-    buildCoverPrompt(PROMPT),
     "-o",
     OUT,
     "-m",
     "flux-1-schnell",
+    "--",
+    buildCoverPrompt(PROMPT),
   ]);
   assert.equal(COVER_MODEL, "flux-1-schnell");
   assert.match(GENERATOR, /scripts\/images\/generate\.py$/);
@@ -142,4 +148,25 @@ test("a generator that writes nothing: warning, exit 0", () => {
   assert.equal(f.calls.length, 1);
   assert.ok(!f.files.has(OUT));
   assert.match(f.logs.join("\n"), /::warning::/);
+});
+
+test("missing Cloudflare secrets: a clear warning, no generation, exit 0", () => {
+  for (const env of [
+    {},
+    { CF_ACCOUNT_ID: "", CF_API_TOKEN: "tok" },
+    { CF_ACCOUNT_ID: "acct", CF_API_TOKEN: "" },
+    { CF_ACCOUNT_ID: "acct" },
+  ]) {
+    const f = fake({ [PR]: withCover() }, writes, env);
+    assert.equal(runCover(PR, OUT, f), 0, JSON.stringify(env));
+    assert.equal(f.calls.length, 0, JSON.stringify(env));
+    assert.ok(!f.files.has(OUT));
+    const log = f.logs.join("\n");
+    assert.match(log, /^::warning::/m);
+    assert.match(log, /CF_ACCOUNT_ID/);
+    assert.match(log, /CF_API_TOKEN/);
+    assert.match(log, /runbook/);
+    // Names only: no value, no agent text.
+    assert.doesNotMatch(log, /acct|tok\b|Bahia/);
+  }
 });
