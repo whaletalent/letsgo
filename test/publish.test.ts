@@ -17,6 +17,7 @@ import {
   type Call,
   addCover,
   checkBranchName,
+  COVER_NOTE,
   checkCover,
   checkClosingRefs,
   currentMonth,
@@ -755,11 +756,12 @@ function coverFile(bytes: Buffer): string {
 }
 
 // An agent branch handed over as a bundle, plus the env for publish.
-function redatorRun(extra: Record<string, string> = {}) {
+function redatorRun(
+  extra: Record<string, string> = {},
+  post = "content/guias/como-juntar.mdx",
+) {
   const { cwd, base } = repo();
-  commit(cwd, "agent/12-como-juntar", {
-    "content/guias/como-juntar.mdx": "x\n",
-  });
+  commit(cwd, "agent/12-como-juntar", { [post]: "x\n" });
   const tip = git(cwd, "rev-parse", "agent/12-como-juntar");
   const dir = handOver(cwd, base, ["agent/12-como-juntar"], {
     "pr.json": { slug: "como-juntar", body: "corpo", draft: true },
@@ -827,19 +829,71 @@ test("redator: a valid cover becomes one bot commit on top of the agent's", asyn
   assert.equal(git(cwd, "status", "--porcelain"), "");
 });
 
-test("redator: no cover file means the agent's head is pushed unchanged", () => {
-  const runs: Record<string, string>[] = [
-    {},
-    { COVER_FILE: "/nonexistent/cover.jpg" },
-  ];
-  for (const extra of runs) {
-    const { cwd, tip, env } = redatorRun(extra);
-    const r = recorder();
-    const done = publish("redator", env, r.deps(cwd));
-    assert.deepEqual(r.pushes, [[tip, "agent/12-como-juntar"]]);
-    assert.equal(git(cwd, "rev-parse", "agent/12-como-juntar"), tip);
-    assert.ok(!done.some((d) => /cover/.test(d)), done.join("\n"));
-  }
+test("redator: without COVER_FILE the agent's head is pushed unchanged, silently", () => {
+  const { cwd, tip, env } = redatorRun();
+  const r = recorder();
+  const done = publish("redator", env, r.deps(cwd));
+  assert.deepEqual(r.pushes, [[tip, "agent/12-como-juntar"]]);
+  assert.equal(git(cwd, "rev-parse", "agent/12-como-juntar"), tip);
+  assert.ok(!done.some((d) => /cover/.test(d)), done.join("\n"));
+  assert.doesNotMatch(String(r.calls[0]?.body?.body), /## Capa/);
+});
+
+// The cover job ran (COVER_FILE is set) but made no image: no Cloudflare
+// secrets, a failed generation, a timeout. The PR still opens; the summary
+// and the PR body say why CI will be red on the cover test.
+test("redator: a cover job that made no image is named in the summary and the PR", () => {
+  const { cwd, tip, env } = redatorRun({
+    COVER_FILE: "/nonexistent/cover.jpg",
+  });
+  const r = recorder();
+  const done = publish("redator", env, r.deps(cwd));
+  assert.deepEqual(r.pushes, [[tip, "agent/12-como-juntar"]]);
+  assert.equal(git(cwd, "rev-parse", "agent/12-como-juntar"), tip);
+  assert.ok(
+    done.includes(
+      "warning: no cover: the cover job made no image (see its log)",
+    ),
+    done.join("\n"),
+  );
+  assert.equal(r.calls.length, 1, "the PR is still opened");
+  assert.equal(r.calls[0]?.body?.body, `Closes #12\n\ncorpo\n\n${COVER_NOTE}`);
+});
+
+test("redator: the cover needs the post file named by the slug in the branch", async () => {
+  // A post under another name: no cover, a warning, the PR still opens.
+  const wrong = redatorRun(
+    { COVER_FILE: coverFile(await jpeg()) },
+    "content/guias/outro-post.mdx",
+  );
+  let r = recorder();
+  let done = publish("redator", wrong.env, r.deps(wrong.cwd));
+  assert.deepEqual(r.pushes, [[wrong.tip, "agent/12-como-juntar"]]);
+  assert.equal(git(wrong.cwd, "rev-parse", "agent/12-como-juntar"), wrong.tip);
+  assert.ok(
+    done.includes(
+      "warning: no cover: no post file content/(guias|noticias)/como-juntar.mdx in the branch",
+    ),
+    done.join("\n"),
+  );
+  assert.equal(r.calls.length, 1, "the PR is still opened");
+  assert.match(String(r.calls[0]?.body?.body), /## Capa/);
+
+  // A news post with the slug's name gets its cover.
+  const news = redatorRun(
+    { COVER_FILE: coverFile(await jpeg()) },
+    "content/noticias/como-juntar.mdx",
+  );
+  r = recorder();
+  done = publish("redator", news.env, r.deps(news.cwd));
+  const head = git(news.cwd, "rev-parse", "agent/12-como-juntar");
+  assert.notEqual(head, news.tip);
+  assert.deepEqual(r.pushes, [[head, "agent/12-como-juntar"]]);
+  assert.ok(
+    done.some((d) => d.includes(COVER_PATH)),
+    done.join("\n"),
+  );
+  assert.doesNotMatch(String(r.calls[0]?.body?.body), /## Capa/);
 });
 
 test("redator: a refused cover still publishes, with a warning", async () => {
@@ -868,6 +922,7 @@ test("redator: a refused cover still publishes, with a warning", async () => {
     assert.deepEqual(r.pushes, [[tip, "agent/12-como-juntar"]]);
     assert.equal(git(cwd, "rev-parse", "agent/12-como-juntar"), tip);
     assert.equal(r.calls.length, 1, "the PR is still opened");
+    assert.ok(String(r.calls[0]?.body?.body).endsWith(COVER_NOTE));
     const warning = done.find((d) => d.startsWith("warning: no cover"));
     assert.ok(warning, done.join("\n"));
     assert.match(warning, reason);

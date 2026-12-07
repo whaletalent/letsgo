@@ -12,9 +12,9 @@
 // usage: publish.ts <pauteiro|redator|checador|manutencao>
 // env: GITHUB_REPOSITORY, GH_TOKEN (write-scoped), AGENT_DIR (the downloaded
 // artifact), ISSUE (redator), PR (checador), BASE_BRANCH (redator,
-// manutencao), GITHUB_SERVER_URL, COVER_FILE and BOT_ID (redator, optional:
-// the generated cover and the bot user id it is committed as). The base
-// commit is the checkout's HEAD.
+// manutencao), GITHUB_SERVER_URL, COVER_FILE and BOT_ID (redator: where the
+// cover job's image would be, set whenever that job ran, and the bot user id
+// it is committed as). The base commit is the checkout's HEAD.
 import { execFileSync } from "node:child_process";
 import {
   appendFileSync,
@@ -268,12 +268,32 @@ export function importBranch(
 // A cover problem: publish goes on without the cover and says why.
 export class CoverError extends Error {}
 
+// Appended to the PR body (pt-BR, like the body's headings) when the cover
+// job ran but no cover was added: CI stays red on the cover test until one
+// is.
+export const COVER_NOTE =
+  "## Capa\n\nEste PR saiu sem capa (o motivo está no resumo do job publish). O teste de capa do CI fica vermelho até a capa ser adicionada: veja docs/runbook.md, 2.2.1.";
+
 const COVER_DIR = "public/ilustracoes/posts";
 const COVER_MAX_IN = 2 * 1024 * 1024;
 const COVER_MAX_OUT = 400 * 1024;
 const ENCODER = fileURLToPath(
   new URL("./images/encode-cover.ts", import.meta.url),
 );
+
+// Whether the commits base..head add the post content/guias/<slug>.mdx or
+// content/noticias/<slug>.mdx (the same range verifyCommits checks).
+export function addsPost(
+  base: string,
+  head: string,
+  slug: string,
+  cwd?: string,
+): boolean {
+  const posts = ["guias", "noticias"].map((d) => `content/${d}/${slug}.mdx`);
+  return changedEntries(base, cwd, head).some(
+    (e) => e.status === "A" && posts.includes(e.path),
+  );
+}
 
 // The image service's bytes are untrusted: a JPEG (FF D8 FF), at most 2 MB.
 export function checkCover(bytes: Buffer, max = COVER_MAX_IN): void {
@@ -539,9 +559,18 @@ export function publish(agent: string, env: Env, deps: Deps): string[] {
     push = { sha, branch };
     // After the agent's commits passed: the cover is the publisher's own
     // commit, outside content/ and data/, so it is never run through
-    // verifyCommits. A cover problem never stops the post.
+    // verifyCommits. A cover problem never stops the post; it is named in the
+    // summary and in the PR body. COVER_FILE is set whenever the cover job
+    // ran, so a missing file means it made no image.
+    let coverMissing = false;
     if (env.COVER_FILE)
       try {
+        // The cover is named by the slug: the agent's commits must add the
+        // post with that name.
+        if (!addsPost(base(), sha, out.slug, deps.cwd))
+          throw new CoverError(
+            `no post file content/(guias|noticias)/${out.slug}.mdx in the branch`,
+          );
         const head = addCover(
           branch,
           out.slug,
@@ -549,21 +578,23 @@ export function publish(agent: string, env: Env, deps: Deps): string[] {
           env.BOT_ID,
           deps.cwd,
         );
-        if (head) {
-          push = { sha: head, branch };
-          notes.push(`added the cover ${COVER_DIR}/${out.slug}.jpg`);
-        }
+        if (!head)
+          throw new CoverError("the cover job made no image (see its log)");
+        push = { sha: head, branch };
+        notes.push(`added the cover ${COVER_DIR}/${out.slug}.jpg`);
       } catch (error) {
         const reason =
           error instanceof CoverError
             ? error.message
             : "unexpected error adding it";
         notes.push(`warning: no cover: ${reason}`);
+        coverMissing = true;
         if (!(error instanceof CoverError)) console.error(error);
       }
-    const body = new RegExp(`\\bCloses #${n}\\b`).test(out.body)
+    const closes = new RegExp(`\\bCloses #${n}\\b`).test(out.body)
       ? out.body
       : `Closes #${n}\n\n${out.body}`;
+    const body = coverMissing ? `${closes}\n\n${COVER_NOTE}` : closes;
     pr = planPr(repo, {
       title: `feat(content): ${out.slug}`,
       head: branch,
