@@ -4,7 +4,7 @@
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { z } from "zod";
-import { isStale } from "./promo-dates";
+import { isStale } from "./promo-dates.ts";
 
 // A real calendar date: parsed as UTC and formatted back, it must match.
 const isRealDate = (d: string) => {
