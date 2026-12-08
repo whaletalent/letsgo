@@ -1,0 +1,26 @@
+[
+  {
+    "to": "BSB",
+    "priceBRL": 2439,
+    "departDate": "2027-01-01",
+    "fetchedAt": "2026-12-08"
+  },
+  {
+    "to": "FLN",
+    "priceBRL": 1391,
+    "departDate": "2027-06-12",
+    "fetchedAt": "2026-12-08"
+  },
+  {
+    "to": "LIS",
+    "priceBRL": 6009,
+    "departDate": "2027-04-25",
+    "fetchedAt": "2026-12-08"
+  },
+  {
+    "to": "SLZ",
+    "priceBRL": 2881,
+    "departDate": "2026-12-19",
+    "fetchedAt": "2026-12-08"
+  }
+]

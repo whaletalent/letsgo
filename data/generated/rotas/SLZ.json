@@ -1,0 +1,14 @@
+[
+  {
+    "to": "BSB",
+    "priceBRL": 1018,
+    "departDate": "2027-02-05",
+    "fetchedAt": "2026-12-08"
+  },
+  {
+    "to": "SCL",
+    "priceBRL": 4068,
+    "departDate": "2027-07-24",
+    "fetchedAt": "2026-12-08"
+  }
+]
