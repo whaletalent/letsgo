@@ -321,6 +321,9 @@ jobs:
             case "$path" in
               content/* | data/* | .agent/* | .velite/*) ;;
               *)
+                # Also in the log: the summary is not readable from the CLI. %q
+                # escapes the agent-chosen path, so it cannot start a workflow command.
+                printf '::error::Changed outside content/, data/ and .agent/: %q\n' "$path"
                 echo "Changed outside content/, data/ and .agent/: $path" >> "$GITHUB_STEP_SUMMARY"
                 bad=1
                 ;;
