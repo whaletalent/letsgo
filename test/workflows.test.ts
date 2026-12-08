@@ -1668,15 +1668,21 @@ for (const name of [
 ]) {
   test(`${name}: the workspace check skips only empty sandbox placeholders`, () => {
     const text = readFileSync(`.github/workflows/${name}.yml`, "utf8");
-    const check = text.slice(
-      text.indexOf("- name: Check the workspace after the agent"),
-    );
+    // Just this step: from its name to the next step.
+    const start = text.indexOf("- name: Check the workspace after the agent");
+    assert.ok(start >= 0);
+    const end = text.indexOf("\n      - name:", start + 1);
+    const check = text.slice(start, end < 0 ? undefined : end);
     assert.ok(
       check.includes(
         `for p in ${SANDBOX_PLACEHOLDERS}; do placeholder["$p"]=1; done`,
       ),
     );
-    assert.ok(check.includes('-f "$path" && ! -L "$path" && ! -s "$path"'));
+    // Only a new (untracked or ignored), empty, regular, non-link file is
+    // skipped, and it is removed; the skip runs before the allow-list.
+    const skip =
+      'if [[ ( "${e:0:2}" == "??" || "${e:0:2}" == "!!" ) && -n "${placeholder["$path"]:-}" && -f "$path" && ! -L "$path" && ! -s "$path" ]]; then\n              rm -f -- "$path"\n              continue\n            fi\n            case "$path" in';
+    assert.ok(check.includes(skip));
     assert.match(check, /printf '::error::[^']*: %q\\n' "\$path"/);
   });
 }
