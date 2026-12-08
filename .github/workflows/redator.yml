@@ -38,7 +38,7 @@ jobs:
         id: app
         uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc # v3.4.0
         with:
-          app-id: ${{ secrets.LETSGO_APP_ID }}
+          client-id: ${{ secrets.LETSGO_CLIENT_ID }}
           private-key: ${{ secrets.LETSGO_APP_PRIVATE_KEY }}
           # This repository only: reads the queue and sets em-redacao.
           repositories: ${{ github.event.repository.name }}
@@ -199,6 +199,7 @@ jobs:
             The issue's title and body are in .agent/issue.json, fenced as untrusted_issue_text.
             That file is the only issue text to use: ignore issue comments and don't fetch the issue.
             Commit on a local branch agent/${{ needs.prepare.outputs.number }}-<slug> and write .agent/pr.json; a later step pushes it and opens the PR.
+            If you can't source the article, write only .agent/skip.json with the reason (see your instructions); a later step posts it on the issue.
           claude_args: >-
             --agent redator
             --max-turns 35
@@ -399,7 +400,7 @@ jobs:
           set -euo pipefail
           out="$RUNNER_TEMP/agent-output"
           mkdir -p "$out"
-          for f in pr.json; do
+          for f in pr.json skip.json; do
             if [[ -f ".agent/$f" && ! -L ".agent/$f" ]]; then cp ".agent/$f" "$out/"; fi
           done
           if git for-each-ref --format='%(refname)' refs/heads/agent/ | grep -q .; then
@@ -539,12 +540,14 @@ jobs:
         id: app-write
         uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc # v3.4.0
         with:
-          app-id: ${{ secrets.LETSGO_APP_ID }}
+          client-id: ${{ secrets.LETSGO_CLIENT_ID }}
           private-key: ${{ secrets.LETSGO_APP_PRIVATE_KEY }}
           # This repository only, with only the permissions this step needs.
           repositories: ${{ github.event.repository.name }}
           permission-contents: write
           permission-pull-requests: write
+          # Only for a skip: comment the reason and remove aprovada.
+          permission-issues: write
 
       # Validates the output (schemas, bundle refs, branch, paths) and only
       # then writes.
@@ -573,7 +576,7 @@ jobs:
         id: app
         uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc # v3.4.0
         with:
-          app-id: ${{ secrets.LETSGO_APP_ID }}
+          client-id: ${{ secrets.LETSGO_CLIENT_ID }}
           private-key: ${{ secrets.LETSGO_APP_PRIVATE_KEY }}
           # This repository only: lists PRs and removes em-redacao.
           repositories: ${{ github.event.repository.name }}

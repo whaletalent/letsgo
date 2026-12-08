@@ -100,7 +100,8 @@ refuses an issue without it. If you abandon the run, take it back with
 `gh issue edit "$ISSUE" --remove-label em-redacao` (CI's rollback job does the
 same when no PR is open for the issue).
 
-Output: a local branch `agent/<issue>-<slug>` and `.agent/pr.json`. See the
+Output: a local branch `agent/<issue>-<slug>` and `.agent/pr.json`, or only
+`.agent/skip.json` with the reason when the redator gives up on the pitch. See the
 article with `npm run dev` in this worktree (http://localhost:3000). Nothing is
 pushed. To discard it: `git checkout --detach origin/main && git branch -D agent/<issue>-<slug>`.
 

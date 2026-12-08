@@ -27,6 +27,8 @@ import {
   publish,
   coverPromptSchema,
   redatorPrSchema,
+  redatorSkipSchema,
+  SKIP_NOTE,
   PublishError,
   reviewSchema,
   titleSchema,
@@ -970,4 +972,64 @@ test("addCover refuses a re-encoded image over the size limit", async () => {
     /larger than 1 KB/,
   );
   assert.equal(git(cwd, "rev-parse", "agent/12-como-juntar"), tip);
+});
+
+const skipEnv = (dir: string) => ({
+  GITHUB_REPOSITORY: REPO,
+  AGENT_DIR: dir,
+  ISSUE: "34",
+  BASE_BRANCH: "main",
+});
+
+test("redator: skip.json comments the reason and takes the issue out of the queue", () => {
+  const r = recorder();
+  const dir = agentDir({
+    "skip.json": { reason: "Nenhuma fonte oficial abriu. Falei com @alguem." },
+  });
+  const done = publish("redator", skipEnv(dir), r.deps());
+  assert.equal(r.pushes.length, 0);
+  assert.deepEqual(
+    r.calls.map((c) => `${c.method} ${c.path}`),
+    [
+      `POST repos/${REPO}/issues/34/comments`,
+      `DELETE repos/${REPO}/issues/34/labels/aprovada`,
+    ],
+  );
+  const body = String(r.calls[0].body?.body);
+  assert.ok(body.startsWith("**O redator não escreveu esta pauta.**"));
+  assert.ok(body.endsWith(SKIP_NOTE));
+  assert.ok(!body.includes(" @alguem"), "mentions are neutralised");
+  assert.ok(done.some((l) => l.includes("skipped issue #34")));
+});
+
+test("redator: neither pr.json nor skip.json fails with a clear message", () => {
+  const r = recorder();
+  const dir = agentDir({});
+  assert.throws(
+    () => publish("redator", skipEnv(dir), r.deps()),
+    /pr\.json missing \(and no skip\.json\)/,
+  );
+  assert.equal(r.pushes.length + r.calls.length, 0);
+});
+
+test("redator: pr.json and skip.json together publish nothing", () => {
+  const r = recorder();
+  const dir = agentDir({
+    "pr.json": { slug: "x", body: "Closes #34", draft: false },
+    "skip.json": { reason: "desisti" },
+  });
+  assert.throws(
+    () => publish("redator", skipEnv(dir), r.deps()),
+    /both pr\.json and skip\.json/,
+  );
+  assert.equal(r.pushes.length + r.calls.length, 0);
+});
+
+test("redator skip.json: strict, non-empty, at most 4000 characters", () => {
+  const ok = (o: unknown) => redatorSkipSchema.safeParse(o).success;
+  assert.ok(ok({ reason: "Sem fonte oficial." }));
+  assert.ok(!ok({ reason: "" }));
+  assert.ok(!ok({ reason: "x".repeat(4001) }));
+  assert.ok(!ok({ reason: "ok", extra: 1 }));
+  assert.ok(!ok({ reason: "bell\u0007" }));
 });

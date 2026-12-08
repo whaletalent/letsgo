@@ -91,7 +91,12 @@ const AGENTS: Record<string, AgentSpec> = {
       ...NARROW_GIT,
       "Bash(npm run content:check)",
     ],
-    publishWith: { contents: "write", "pull-requests": "write" },
+    publishWith: {
+      contents: "write",
+      "pull-requests": "write",
+      // A skip comments on the issue and removes aprovada.
+      issues: "write",
+    },
   },
   checador: {
     maxTurns: 20,
@@ -397,7 +402,7 @@ for (const [name, spec] of Object.entries(AGENTS)) {
     const jobText = JSON.stringify(job);
     assert.doesNotMatch(jobText, /LETSGO_APP_PRIVATE_KEY/);
     assert.doesNotMatch(jobText, /create-github-app-token/);
-    assert.doesNotMatch(jobText, /LETSGO_APP_ID/);
+    assert.doesNotMatch(jobText, /LETSGO_CLIENT_ID/);
     assert.deepEqual(job.steps.filter(isAppToken), []);
     assert.deepEqual(job.permissions, AGENT_JOB_PERMISSIONS[name]);
     for (const s of job.steps) {
@@ -579,7 +584,8 @@ for (const [name, spec] of Object.entries(AGENTS)) {
         String(app.uses),
         /^actions\/create-github-app-token@[0-9a-f]{40}$/,
       );
-      assert.equal(app.with?.["app-id"], "${{ secrets.LETSGO_APP_ID }}");
+      assert.equal(app.with?.["client-id"], "${{ secrets.LETSGO_CLIENT_ID }}");
+      assert.equal(app.with?.["app-id"], undefined);
       assert.equal(
         app.with?.["private-key"],
         "${{ secrets.LETSGO_APP_PRIVATE_KEY }}",
@@ -675,7 +681,7 @@ for (const name of ALL) {
       for (const [k, v] of Object.entries(s.with ?? {})) {
         if (!String(v).includes("secrets.")) continue;
         assert.ok(
-          ["app-id", "private-key", "claude_code_oauth_token"].includes(k),
+          ["client-id", "private-key", "claude_code_oauth_token"].includes(k),
           `secret in input ${k}`,
         );
       }
@@ -1686,3 +1692,9 @@ for (const name of [
     assert.match(check, /printf '::error::[^']*: %q\\n' "\$path"/);
   });
 }
+
+test("redator: the agent's skip.json is collected for the publish job", () => {
+  const text = readFileSync(".github/workflows/redator.yml", "utf8");
+  assert.ok(text.includes("          for f in pr.json skip.json; do"));
+  assert.match(text, /write only \.agent\/skip\.json with the reason/);
+});

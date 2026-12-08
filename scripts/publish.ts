@@ -38,6 +38,7 @@ export const LABELS = {
   pitch: ["pauta-proposta", "agente"],
   issue: ["agente"],
   checked: "checado",
+  approved: "aprovada",
 } as const;
 
 // C0 and C1 control characters; bodies may keep tabs and line breaks.
@@ -101,6 +102,11 @@ export const redatorPrSchema = z.object({
     .strict()
     .optional(),
 });
+// The redator's way to give up on a pitch it can't source: no branch, no
+// pr.json, only the reason, which the publish job posts on the issue.
+export const redatorSkipSchema = z
+  .object({ reason: bodySchema(4_000) })
+  .strict();
 export const manutencaoPrSchema = z.object({
   body: bodySchema(30_000),
   draft: z.boolean(),
@@ -444,6 +450,32 @@ export function planIssue(
   };
 }
 
+// A pitch the redator gave up on: say why on the issue and take it out of
+// the queue (no aprovada), so the next run does not pick it again. The
+// rollback job removes em-redacao, since no PR opened.
+export const SKIP_NOTE =
+  "A pauta saiu da fila: o rótulo `aprovada` foi removido. Para tentar de novo, ponha o rótulo outra vez.";
+
+export function planSkip(
+  skip: z.infer<typeof redatorSkipSchema>,
+  repo: string,
+  issue: number,
+): Call[] {
+  return [
+    {
+      method: "POST",
+      path: `repos/${repo}/issues/${issue}/comments`,
+      body: {
+        body: `**O redator não escreveu esta pauta.**\n\n${unmention(skip.reason)}\n\n${SKIP_NOTE}`,
+      },
+    },
+    {
+      method: "DELETE",
+      path: `repos/${repo}/issues/${issue}/labels/${LABELS.approved}`,
+    },
+  ];
+}
+
 export function planPr(
   repo: string,
   pr: {
@@ -543,8 +575,19 @@ export function publish(agent: string, env: Env, deps: Deps): string[] {
   } else if (agent === "checador") {
     const n = positive(env.PR, "PR");
     calls.push(...planReview(need(reviewSchema, "review.json"), repo, n));
+  } else if (agent === "redator" && readOutput(dir, "pr.json") === undefined) {
+    // No article: the agent must say why (skip.json), and left no branch.
+    const n = positive(env.ISSUE, "ISSUE");
+    const skip = optional(redatorSkipSchema, "skip.json");
+    if (!skip) throw new PublishError("pr.json missing (and no skip.json)");
+    calls.push(...planSkip(skip, repo, n));
+    notes.push(`skipped issue #${n}: commented the reason, removed aprovada`);
+    // Nothing is pushed on a skip, so a branch the agent began is dropped.
+    if (existsSync(bundle)) notes.push("ignored the agent's branch");
   } else if (agent === "redator") {
     const n = positive(env.ISSUE, "ISSUE");
+    if (readOutput(dir, "skip.json") !== undefined)
+      throw new PublishError("both pr.json and skip.json: refusing both");
     const out = need(redatorPrSchema, "pr.json");
     const branch = `agent/${n}-${out.slug}`;
     checkBranchName("redator", branch, n);

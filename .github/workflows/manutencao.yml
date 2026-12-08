@@ -406,7 +406,7 @@ jobs:
         id: app-write
         uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc # v3.4.0
         with:
-          app-id: ${{ secrets.LETSGO_APP_ID }}
+          client-id: ${{ secrets.LETSGO_CLIENT_ID }}
           private-key: ${{ secrets.LETSGO_APP_PRIVATE_KEY }}
           # This repository only, with only the permissions this step needs.
           repositories: ${{ github.event.repository.name }}
