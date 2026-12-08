@@ -1,5 +1,9 @@
-// Fetches the sources cited in a PR's `## Números` table and keeps only the
-// paragraphs with digits, so the checker agent reads little and only text.
+// Fetches the sources cited in a PR's `## Números` table and keeps a short
+// excerpt of each, so the checker agent reads little and only text. An HTML
+// page is cut into blocks (paragraphs, list items, headings, table rows with
+// their cells joined); a JSON answer (open-data APIs) into one line per
+// object. The blocks holding a quoted passage come first, then the blocks
+// with digits, up to MAX_EXCERPT characters.
 // Defends against SSRF (URLs were written by an agent): http(s) only, no
 // localhost or private/loopback/link-local IP literals, no credentials in the
 // URL, redirects re-checked. Known limit: a hostname that resolves to a private
@@ -142,9 +146,14 @@ export async function readCapped(res: Response): Promise<string> {
  * accented word (and so every quote with one).
  */
 export function decodeBody(bytes: Uint8Array, contentType: string): string {
-  const head = Buffer.from(bytes.subarray(0, 2048)).toString("latin1");
+  const header = /charset\s*=\s*["']?([\w-]+)/i.exec(contentType)?.[1];
+  // JSON is always UTF-8 (RFC 8259); its text may quote HTML, so only an
+  // HTML page is sniffed for a <meta> or XML declaration.
+  const head = /json/i.test(contentType)
+    ? ""
+    : Buffer.from(bytes.subarray(0, 2048)).toString("latin1");
   const label =
-    /charset\s*=\s*["']?([\w-]+)/i.exec(contentType)?.[1] ??
+    header ??
     /<meta[^>]+charset\s*=\s*["']?([\w-]+)/i.exec(head)?.[1] ??
     /<\?xml[^>]+encoding\s*=\s*["']([\w-]+)/i.exec(head)?.[1] ??
     "utf-8";
@@ -226,6 +235,42 @@ function clean(text: string | null | undefined): string {
   return (text ?? "").replace(/\s+/g, " ").trim();
 }
 
+// Tags whose edges separate words: textContent adds no space there, so
+// "8/2/27<br>segunda-feira" would read "8/2/27segunda-feira".
+const BREAKS = new Set(
+  "ADDRESS ARTICLE ASIDE BLOCKQUOTE BR CAPTION DD DIV DL DT FIGCAPTION FIGURE FOOTER H1 H2 H3 H4 H5 H6 HEADER HR LI MAIN NAV OL P PRE SECTION TABLE TBODY TD TFOOT TH THEAD TR UL".split(
+    " ",
+  ),
+);
+const NESTED = new Set(
+  "P LI DT DD H1 H2 H3 H4 H5 H6 BLOCKQUOTE CAPTION FIGCAPTION PRE TABLE".split(
+    " ",
+  ),
+);
+
+// The text of `el` with a space at every block edge. `own`: leave out nested
+// blocks and tables, which are blocks of their own (so a list item keeps its
+// own sentence and its sub-list is not repeated).
+function textOf(el: Element, own: boolean): string {
+  const parts: string[] = [];
+  const walk = (node: Node) => {
+    for (const child of Array.from(node.childNodes)) {
+      if (child.nodeType === 3) {
+        parts.push(child.textContent ?? "");
+      } else if (child.nodeType === 1) {
+        const tag = (child as Element).tagName;
+        if (own && NESTED.has(tag)) continue;
+        const gap = BREAKS.has(tag);
+        if (gap) parts.push(" ");
+        walk(child);
+        if (gap) parts.push(" ");
+      }
+    }
+  };
+  walk(el);
+  return clean(parts.join(""));
+}
+
 function blocksOf(root: ParentNode): string[] {
   const out: string[] = [];
   const all = Array.from(root.querySelectorAll(`tr, ${BLOCKS}`));
@@ -234,17 +279,15 @@ function blocksOf(root: ParentNode): string[] {
       // A layout table wraps the page in one row: keep only innermost rows.
       if (el.querySelector("tr")) continue;
       const cells = Array.from(el.querySelectorAll("th, td")).map((c) =>
-        clean(c.textContent),
+        textOf(c, false),
       );
       out.push(cells.filter(Boolean).join(" "));
       continue;
     }
-    // Inside a row, the row already holds the text; and only the innermost
-    // block counts, so a list item's paragraph is not kept twice.
+    // Inside an innermost row, the row already holds the text.
     const row = el.closest("tr");
     if (row && !row.querySelector("tr")) continue;
-    if (el.querySelector(BLOCKS)) continue;
-    out.push(clean(el.textContent));
+    out.push(textOf(el, true));
   }
   return out.filter(Boolean);
 }
@@ -256,16 +299,19 @@ function jsonBlocks(text: string): string[] {
   const walk = (v: unknown, path: string) => {
     if (!v || typeof v !== "object") return;
     const parts: string[] = [];
+    const nested: [string, unknown][] = [];
     for (const [k, child] of Object.entries(v)) {
       if (child && typeof child === "object") {
-        walk(child, path ? `${path}.${k}` : k);
+        nested.push([k, child]);
       } else if (child !== null && child !== undefined && child !== "") {
         parts.push(Array.isArray(v) ? String(child) : `${k}: ${String(child)}`);
       }
     }
+    // The object's own line first, then its nested objects right after it.
     if (parts.length) {
       out.push(clean(`${path ? `${path}: ` : ""}${parts.join("; ")}`));
     }
+    for (const [k, child] of nested) walk(child, path ? `${path}.${k}` : k);
   };
   try {
     walk(JSON.parse(text), "");

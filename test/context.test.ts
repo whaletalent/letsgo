@@ -616,3 +616,75 @@ test("every quote gets its block before the cap, even when another matches many"
   assert.ok(Array.from(text).length <= MAX_EXCERPT);
   assert.ok(text.split("\n")[1].endsWith("Aprovada a redação final."));
 });
+
+test("a list item keeps its own sentence when it holds a sub-list", async () => {
+  const body = html(
+    "<ul><li>Prazo: 90 dias para pedir o reembolso<ul><li>detalhe 1</li></ul></li></ul>",
+  );
+  const quotes = new Map([[URL_A, ["Prazo: 90 dias para pedir o reembolso"]]]);
+  const [r] = await fetchSources(
+    [URL_A],
+    async () => page(200, "text/html", body),
+    quotes,
+  );
+  assert.deepEqual(r.excerpt.untrusted_source_text.split("\n"), [
+    "Prazo: 90 dias para pedir o reembolso",
+    "detalhe 1",
+  ]);
+});
+
+test("a table inside a list item is kept once, row by row", async () => {
+  const body = html(
+    "<ul><li>Taxas<table><tr><td>Taxa 1</td><td>R$ 50</td></tr></table></li></ul>",
+  );
+  const [r] = await fetchSources([URL_A], async () =>
+    page(200, "text/html", body),
+  );
+  assert.deepEqual(r.excerpt.untrusted_source_text.split("\n"), [
+    "Taxa 1 R$ 50",
+  ]);
+});
+
+test("a <br> or a child block separates words", async () => {
+  const body = html(
+    "<table><tr><td>8/2/27<br>segunda-feira</td><td><p>Carnaval</p><p>ponto facultativo</p></td></tr></table>",
+  );
+  const quotes = new Map([[URL_A, ["8/2/27 segunda-feira Carnaval ponto"]]]);
+  const [r] = await fetchSources(
+    [URL_A],
+    async () => page(200, "text/html", body),
+    quotes,
+  );
+  assert.equal(
+    r.excerpt.untrusted_source_text.split("\n")[0],
+    "8/2/27 segunda-feira Carnaval ponto facultativo",
+  );
+});
+
+test("JSON: an object's own line comes before its nested objects", async () => {
+  const body = JSON.stringify({
+    dados: [
+      {
+        data: "2025-10-28",
+        situacao: { descricao: "Aprovada a redação final" },
+      },
+    ],
+  });
+  const [r] = await fetchSources([URL_A], async () =>
+    page(200, "application/json", body),
+  );
+  assert.deepEqual(r.excerpt.untrusted_source_text.split("\n"), [
+    "dados.0: data: 2025-10-28",
+    "dados.0.situacao: descricao: Aprovada a redação final",
+  ]);
+});
+
+test("decodeBody never sniffs a <meta> inside JSON", () => {
+  const body = new Uint8Array(
+    Buffer.from(
+      '{"snippet":"<meta charset=windows-1252>","t":"terça"}',
+      "utf8",
+    ),
+  );
+  assert.ok(decodeBody(body, "application/json").includes("terça"));
+});
