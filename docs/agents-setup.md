@@ -6,51 +6,57 @@ and in a terminal. Nothing here needs to be committed.
 
 ## 1. Create the GitHub App
 
-The agents act as a GitHub App named `letsgo-bot`, so their comments and pull
+The agents act as a GitHub App named `letsgo-blog-bot`, so their comments and pull
 requests do not come from a personal account.
 
-### The name must be exactly `letsgo-bot`
+### The name must be exactly `letsgo-blog-bot`
 
-The App's slug, `letsgo-bot` (its user is `letsgo-bot[bot]`), is written into
+The App's slug, `letsgo-blog-bot` (its user is `letsgo-blog-bot[bot]`), is written into
 the code, not read from a setting. It is used by:
 
-- the four agent workflows: the bot identity step (`/users/letsgo-bot%5Bbot%5D`
+- the four agent workflows: the bot identity step (`/users/letsgo-blog-bot%5Bbot%5D`
   gives the `bot_id`), `bot_name` and `allowed_bots`;
-- `ci.yml`: `check-paths` runs on PRs from `agent/*` or by `letsgo-bot[bot]`;
-- `scripts/guards/pr-cap.ts`: the daily cap counts PRs by `letsgo-bot[bot]`;
-- the checador's job `if` (PRs opened by `letsgo-bot[bot]`);
+- `ci.yml`: `check-paths` runs on PRs from `agent/*` or by `letsgo-blog-bot[bot]`;
+- `scripts/guards/pr-cap.ts`: the daily cap counts PRs by `letsgo-blog-bot[bot]`;
+- the checador's job `if` (PRs opened by `letsgo-blog-bot[bot]`);
 - `scripts/queue/next-approved.ts`: the bot never counts as an approver;
-- the Bastidores page (`src/lib/github.ts`): PRs by `letsgo-bot[bot]` show as
-  "letsgo-bot".
+- the Bastidores page (`src/lib/github.ts`): PRs by `letsgo-blog-bot[bot]` show as
+  "letsgo-blog-bot".
 
-Before you create the App, check that the name is free. This must fail with
-"Not Found" (HTTP 404); if it prints a number, the name is taken:
+Before you create the App, check that the name is free. GitHub refuses an App
+name that a user or organization already holds ("Name is reserved for the
+account"), so check both forms. Both must fail with "Not Found" (HTTP 404); if
+either prints something, the name is taken:
 
 ```bash
-gh api '/users/letsgo-bot%5Bbot%5D' --jq .id
+gh api '/users/letsgo-blog-bot' --jq .login
+gh api '/users/letsgo-blog-bot%5Bbot%5D' --jq .id
 ```
 
-After you create and install the App, the same command must print its user id.
+(The first name chosen, `letsgo-bot`, was taken by a user account, which is how
+the App ended up as `letsgo-blog-bot`.)
+
+After you create and install the App, the second command must print its user id.
 
 If the name is taken, pick another one (say `<name>`) and change every file
 that holds the slug. List them with:
 
 ```bash
-git grep -n 'letsgo-bot' -- . ':!docs/superpowers'
+git grep -n 'letsgo-blog-bot' -- . ':!docs/superpowers'
 ```
 
 Today that is `.github/workflows/{pauteiro,redator,checador,manutencao,ci}.yml`,
 `scripts/guards/pr-cap.ts`, `scripts/queue/next-approved.ts`,
 `src/lib/github.ts`, the tests that pin them (`test/workflows.test.ts`,
 `test/guards.test.ts`, `test/queue.test.ts`, `test/github.test.ts`), and these
-docs. Replace both forms: `letsgo-bot[bot]` (and `letsgo-bot%5Bbot%5D` in the
-URL) and the bare `letsgo-bot` in `allowed_bots`. Then run `npm test`.
+docs. Replace both forms: `letsgo-blog-bot[bot]` (and `letsgo-blog-bot%5Bbot%5D` in the
+URL) and the bare `letsgo-blog-bot` in `allowed_bots`. Then run `npm test`.
 
 ### Steps
 
 1. Open GitHub, go to the `whaletalent` account settings, then **Developer settings**
    and **GitHub Apps**, then **New GitHub App**.
-2. Name: `letsgo-bot`, exactly (see above). Homepage URL: the repository URL.
+2. Name: `letsgo-blog-bot`, exactly (see above). Homepage URL: the repository URL.
 3. **Webhook:** uncheck **Active**. The agents do not need a webhook.
 4. **Repository permissions**, set these and leave everything else at "No access":
    - Contents: **Read and write**
@@ -66,7 +72,7 @@ URL) and the bare `letsgo-bot` in `allowed_bots`. Then run `npm test`.
 7. On the app page, under **Private keys**, click **Generate a private key**.
    A `.pem` file downloads.
 8. Note the **App ID** shown at the top of the app page.
-9. In the left menu, click **Install App**, then install `letsgo-bot` on the
+9. In the left menu, click **Install App**, then install `letsgo-blog-bot` on the
    `whaletalent` account, and select **Only select repositories**: `whaletalent/letsgo`.
    Do not install it on any other repository.
 
@@ -181,9 +187,9 @@ again after a change to `labels.yml`.
 
 ## Checklist
 
-- [ ] `gh api '/users/letsgo-bot%5Bbot%5D' --jq .id` returned 404 before creating the App
-- [ ] GitHub App `letsgo-bot` created (exactly that name), with the four permissions above and no webhook
-- [ ] After installing, `gh api '/users/letsgo-bot%5Bbot%5D' --jq .id` prints the App's user id
+- [ ] `gh api '/users/letsgo-blog-bot' --jq .login` and `gh api '/users/letsgo-blog-bot%5Bbot%5D' --jq .id` both returned 404 before creating the App
+- [ ] GitHub App `letsgo-blog-bot` created (exactly that name), with the four permissions above and no webhook
+- [ ] After installing, `gh api '/users/letsgo-blog-bot%5Bbot%5D' --jq .id` prints the App's user id
 - [ ] App installed only on `whaletalent/letsgo`
 - [ ] `LETSGO_APP_ID` and `LETSGO_APP_PRIVATE_KEY` set; local `.pem` deleted
 - [ ] `CLAUDE_CODE_OAUTH_TOKEN` set; `ANTHROPIC_API_KEY` not set; usage credits off

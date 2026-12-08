@@ -9,8 +9,8 @@ repository folder.
 
 Follow [`agents-setup.md`](agents-setup.md) once:
 
-- [ ] Check that the App name is free: `gh api '/users/letsgo-bot%5Bbot%5D' --jq .id` must fail with "Not Found" (404). The App must be named exactly `letsgo-bot`: the slug is written into the four agent workflows (`bot_id` lookup, `bot_name`, `allowed_bots`), `ci.yml`'s `check-paths`, `scripts/guards/pr-cap.ts`, the checador job's `if`, `scripts/queue/next-approved.ts` and Bastidores (`src/lib/github.ts`). If the name is taken, pick another and change every file listed by `git grep -n 'letsgo-bot' -- . ':!docs/superpowers'` (both `letsgo-bot[bot]` and the bare `letsgo-bot`), then run `npm test`. See [`agents-setup.md`](agents-setup.md#the-name-must-be-exactly-letsgo-bot).
-- [ ] Create the `letsgo-bot` GitHub App (no "Workflows" permission) and install it only on `whaletalent/letsgo`. Then the same `gh api` command must print the App's user id.
+- [ ] Check that the App name is free: `gh api '/users/letsgo-blog-bot' --jq .login` and `gh api '/users/letsgo-blog-bot%5Bbot%5D' --jq .id` must both fail with "Not Found" (404). The App must be named exactly `letsgo-blog-bot`: the slug is written into the four agent workflows (`bot_id` lookup, `bot_name`, `allowed_bots`), `ci.yml`'s `check-paths`, `scripts/guards/pr-cap.ts`, the checador job's `if`, `scripts/queue/next-approved.ts` and Bastidores (`src/lib/github.ts`). If the name is taken, pick another and change every file listed by `git grep -n 'letsgo-blog-bot' -- . ':!docs/superpowers'` (both `letsgo-blog-bot[bot]` and the bare `letsgo-blog-bot`), then run `npm test`. See [`agents-setup.md`](agents-setup.md#the-name-must-be-exactly-letsgo-blog-bot).
+- [ ] Create the `letsgo-blog-bot` GitHub App (no "Workflows" permission) and install it only on `whaletalent/letsgo`. Then the same `gh api` command must print the App's user id.
 - [ ] Set `LETSGO_APP_ID`, `LETSGO_APP_PRIVATE_KEY` and `CLAUDE_CODE_OAUTH_TOKEN`. Do not set `ANTHROPIC_API_KEY`.
 - [ ] Sync the labels: `GH_TOKEN=$(gh auth token --user <your-gh-login>) npx tsx scripts/sync-labels.ts`
 - [ ] In the repository ruleset for `main`, require the checks `check-paths`, `seo`, `checks` and `conventional-commits` (the PR-title check from `pr-title.yml`), and the pull request before merging. Turn on "Require review from Code Owners" if you want `.github/` and `scripts/` changes enforced; you are the only code owner and can't approve your own PRs, so also add yourself to the ruleset's bypass list, or your own `.github/`/`scripts/` PRs can't be merged.
@@ -31,7 +31,7 @@ gh issue list --label pauta-proposta
 ```
 
 Expect up to 5 issues labelled `pauta-proposta` and `agente`, opened by
-`letsgo-bot[bot]`. Open the run's summary and note the "Agent usage" table.
+`letsgo-blog-bot[bot]`. Open the run's summary and note the "Agent usage" table.
 
 ### 2.2 Redator
 
@@ -65,7 +65,7 @@ The redator has five jobs: `prepare` (daily cap, queue, `em-redacao` label),
 
 3. The `pr-cap` guard allows the redator to start only while the bot has
    opened fewer than 2 PRs in the current UTC day. It counts every PR by
-   `letsgo-bot[bot]`, manutenção PRs included. A third dispatch the same day
+   `letsgo-blog-bot[bot]`, manutenção PRs included. A third dispatch the same day
    must stop in `prepare` ("daily PR cap reached").
 
 ### 2.2.1 Covers

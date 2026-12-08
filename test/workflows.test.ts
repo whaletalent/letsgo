@@ -489,7 +489,7 @@ for (const [name, spec] of Object.entries(AGENTS)) {
     const step = claudeStep(load(name));
     // allowed_bots makes the action use a credential helper, so the token
     // never lands in .git/config.
-    assert.equal(step.with?.allowed_bots, "letsgo-bot");
+    assert.equal(step.with?.allowed_bots, "letsgo-blog-bot");
     assert.deepEqual(JSON.parse(String(step.with?.settings)), {
       permissions: { blockReadsOutsideWorkingDirectories: true },
     });
@@ -499,11 +499,11 @@ for (const [name, spec] of Object.entries(AGENTS)) {
   test(`${name}: bot identity, script copy and usage log`, () => {
     const wf = load(name);
     const step = claudeStep(wf);
-    assert.equal(step.with?.bot_name, "letsgo-bot[bot]");
+    assert.equal(step.with?.bot_name, "letsgo-blog-bot[bot]");
     assert.equal(step.with?.bot_id, "${{ steps.identity.outputs.id }}");
     const all = steps(wf);
     const identity = all.find((s) => s.id === "identity");
-    assert.ok(identity?.run?.includes("/users/letsgo-bot%5Bbot%5D"));
+    assert.ok(identity?.run?.includes("/users/letsgo-blog-bot%5Bbot%5D"));
     assert.ok(identity?.run?.includes("git config user.name"));
     assert.ok(identity?.run?.includes("git config user.email"));
     const usage = all.find((s) => s.name === "Usage summary");
@@ -702,7 +702,7 @@ test("checador runs no PR code", () => {
   const [job] = Object.values(wf.jobs);
   assert.equal(
     job.if,
-    "github.event.pull_request.head.repo.full_name == github.repository && (startsWith(github.head_ref, 'agent/') || github.event.pull_request.user.login == 'letsgo-bot[bot]') && !github.event.pull_request.draft",
+    "github.event.pull_request.head.repo.full_name == github.repository && (startsWith(github.head_ref, 'agent/') || github.event.pull_request.user.login == 'letsgo-blog-bot[bot]') && !github.event.pull_request.draft",
   );
   const checkouts = job.steps.filter((s) =>
     s.uses?.startsWith("actions/checkout@"),

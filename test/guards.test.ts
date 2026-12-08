@@ -12,7 +12,7 @@ import {
   changedEntries,
 } from "../scripts/guards/check-paths";
 
-const BOT = "letsgo-bot[bot]";
+const BOT = "letsgo-blog-bot[bot]";
 const today = "2027-01-05";
 
 test("isAdmin is true only for admin", () => {
