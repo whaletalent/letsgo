@@ -1654,3 +1654,29 @@ test("ci: check-paths runs the base's guard with the head ref in env", () => {
   });
   assert.doesNotMatch(String(step.run), /\$\{\{/);
 });
+
+// Claude Code's sandbox leaves empty files where it hid a missing sensitive
+// path. The workspace check skips exactly those, and only when empty.
+const SANDBOX_PLACEHOLDERS =
+  ".env .env.development .env.development.local .env.local .env.production .env.production.local .env.test .env.test.local .gitmodules .npmrc .yarnrc .yarnrc.yml bunfig.toml pnpm-lock.yaml yarn.lock";
+for (const name of [
+  "checador",
+  "manutencao",
+  "pauteiro",
+  "promocoes",
+  "redator",
+]) {
+  test(`${name}: the workspace check skips only empty sandbox placeholders`, () => {
+    const text = readFileSync(`.github/workflows/${name}.yml`, "utf8");
+    const check = text.slice(
+      text.indexOf("- name: Check the workspace after the agent"),
+    );
+    assert.ok(
+      check.includes(
+        `for p in ${SANDBOX_PLACEHOLDERS}; do placeholder["$p"]=1; done`,
+      ),
+    );
+    assert.ok(check.includes('-f "$path" && ! -L "$path" && ! -s "$path"'));
+    assert.match(check, /printf '::error::[^']*: %q\\n' "\$path"/);
+  });
+}
