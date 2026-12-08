@@ -280,6 +280,12 @@ jobs:
           git -c core.fsmonitor=false -c core.hooksPath=/dev/null status --porcelain=v1 -z --ignored --ignore-submodules=all > "$after"
           declare -A before=()
           while IFS= read -r -d '' e; do before["$e"]=1; done < "$RUNNER_TEMP/agent-tools/status-before"
+          # Claude Code's sandbox (bubblewrap) mounts /dev/null over these paths
+          # to hide them; when one did not exist, an empty file is left behind.
+          # Only an empty regular file at exactly one of these paths is skipped
+          # (and removed); anything else still fails the check.
+          declare -A placeholder=()
+          for p in .env .env.development .env.development.local .env.local .env.production .env.production.local .env.test .env.test.local .gitmodules .npmrc .yarnrc .yarnrc.yml bunfig.toml pnpm-lock.yaml yarn.lock; do placeholder["$p"]=1; done
           bad=0
           next_is_path=0
           while IFS= read -r -d '' e; do
@@ -291,9 +297,16 @@ jobs:
               [[ "${e:0:2}" == *[RC]* ]] && next_is_path=1
             fi
             [[ -n "${before["$e"]:-}" ]] && continue
+            if [[ ( "${e:0:2}" == "??" || "${e:0:2}" == "!!" ) && -n "${placeholder["$path"]:-}" && -f "$path" && ! -L "$path" && ! -s "$path" ]]; then
+              rm -f -- "$path"
+              continue
+            fi
             case "$path" in
               content/* | data/* | .agent/* | .velite/*) ;;
               *)
+                # Also in the log: the summary is not readable from the CLI. %q
+                # escapes the agent-chosen path, so it cannot start a workflow command.
+                printf '::error::Changed outside content/, data/ and .agent/: %q\n' "$path"
                 echo "Changed outside content/, data/ and .agent/: $path" >> "$GITHUB_STEP_SUMMARY"
                 bad=1
                 ;;
