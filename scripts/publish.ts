@@ -362,8 +362,8 @@ export function addCover(
     const encoded = readFileSync(out);
     checkCover(encoded, maxBytes);
 
-    const name = "letsgo-bot[bot]";
-    const email = `${botId}+letsgo-bot[bot]@users.noreply.github.com`;
+    const name = "letsgo-blog-bot[bot]";
+    const email = `${botId}+letsgo-blog-bot[bot]@users.noreply.github.com`;
     const env: NodeJS.ProcessEnv = {
       ...process.env,
       GIT_INDEX_FILE: join(tmp, "index"),

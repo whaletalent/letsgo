@@ -19,7 +19,7 @@ export type PullRequest = {
   number: number;
   title: string;
   state: "open" | "merged" | "closed";
-  author: "letsgo-bot" | "whaletalent" | "bot" | "leitor";
+  author: "letsgo-blog-bot" | "whaletalent" | "bot" | "leitor";
   url: string;
 };
 export type Pitch = { number: number; title: string; url: string };
@@ -70,8 +70,8 @@ function title(value: unknown): string {
 
 function author(user: unknown): PullRequest["author"] {
   const login = isObj(user) ? user.login : undefined;
-  // The App's login. A user account called "letsgo-bot" is not the App.
-  if (login === "letsgo-bot[bot]") return "letsgo-bot";
+  // The App's login. A user account called "letsgo-blog-bot" is not the App.
+  if (login === "letsgo-blog-bot[bot]") return "letsgo-blog-bot";
   if (login === "whaletalent") return "whaletalent";
   // Other bots (Dependabot and the like): never show their login.
   if (

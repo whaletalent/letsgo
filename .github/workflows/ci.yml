@@ -75,7 +75,7 @@ jobs:
           HEAD_REF: ${{ github.head_ref }}
           PR_AUTHOR: ${{ github.event.pull_request.user.login }}
         run: |
-          if [[ "$HEAD_REF" == agent/* || "$PR_AUTHOR" == "letsgo-bot[bot]" ]]; then
+          if [[ "$HEAD_REF" == agent/* || "$PR_AUTHOR" == "letsgo-blog-bot[bot]" ]]; then
             echo "enforce=true" >> "$GITHUB_OUTPUT"
           else
             echo "not an agent PR"

@@ -52,10 +52,10 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
-          id="$(gh api '/users/letsgo-bot%5Bbot%5D' --jq .id)"
+          id="$(gh api '/users/letsgo-blog-bot%5Bbot%5D' --jq .id)"
           [[ "$id" =~ ^[0-9]+$ ]] || { echo "Unexpected bot id: $id" >&2; exit 1; }
-          git config user.name 'letsgo-bot[bot]'
-          git config user.email "${id}+letsgo-bot[bot]@users.noreply.github.com"
+          git config user.name 'letsgo-blog-bot[bot]'
+          git config user.email "${id}+letsgo-blog-bot[bot]@users.noreply.github.com"
           echo "id=$id" >> "$GITHUB_OUTPUT"
 
       # Post-agent steps run only this copy, taken before the agent starts, with
@@ -105,10 +105,10 @@ jobs:
           claude_code_oauth_token: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
           github_token: ${{ github.token }}
           bot_id: ${{ steps.identity.outputs.id }}
-          bot_name: letsgo-bot[bot]
+          bot_name: letsgo-blog-bot[bot]
           # Lets runs started by the bot through, and makes the action use a
           # credential helper, which keeps the token out of .git/config.
-          allowed_bots: letsgo-bot
+          allowed_bots: letsgo-blog-bot
           settings: '{"permissions":{"blockReadsOutsideWorkingDirectories":true}}'
           prompt: |
             Propose this week's pitches from .agent/context.json, following docs/editorial.md.

@@ -60,7 +60,7 @@ test("nextApproved never accepts the bot as approver", () => {
   assert.equal(
     nextApproved([
       issue(6, "2027-01-01", {
-        approvedBy: { login: "letsgo-bot[bot]", permission: "admin" },
+        approvedBy: { login: "letsgo-blog-bot[bot]", permission: "admin" },
       }),
     ]),
     null,
@@ -174,7 +174,7 @@ test("recheckApproval fails when the approver is not an admin or is the bot", ()
     {
       __typename: "LabeledEvent",
       createdAt: "2027-01-02T10:00:00Z",
-      actor: { __typename: "Bot", login: "letsgo-bot" },
+      actor: { __typename: "Bot", login: "letsgo-blog-bot" },
       label: { name: "aprovada" },
     },
   ];
@@ -182,7 +182,7 @@ test("recheckApproval fails when the approver is not an admin or is the bot", ()
   assert.equal(
     recheckApproval(
       s,
-      perms({ "letsgo-bot[bot]": "admin", "letsgo-bot": "admin" }),
+      perms({ "letsgo-blog-bot[bot]": "admin", "letsgo-blog-bot": "admin" }),
     ).ok,
     false,
   );

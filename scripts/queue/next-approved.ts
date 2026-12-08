@@ -14,7 +14,7 @@ export type QueueIssue = {
   editedAfterApproval: boolean;
 };
 
-const BOT = "letsgo-bot[bot]";
+const BOT = "letsgo-blog-bot[bot]";
 
 // The approval holds: the last `aprovada` label came from an admin (never the
 // bot), and the title and body were not changed after it.

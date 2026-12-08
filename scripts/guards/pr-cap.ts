@@ -19,7 +19,7 @@ const bare = (login: string) =>
   login.replace(/^app\//, "").replace(/\[bot\]$/, "");
 
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
-  const bot = process.env.BOT_LOGIN ?? "letsgo-bot[bot]";
+  const bot = process.env.BOT_LOGIN ?? "letsgo-blog-bot[bot]";
   const repo = repoFrom(process.argv[2]);
   const today = new Date().toISOString().slice(0, 10);
   const raw = ghJson<{ createdAt: string; author: { login: string } | null }[]>(

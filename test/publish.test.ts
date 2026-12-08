@@ -817,8 +817,8 @@ test("redator: a valid cover becomes one bot commit on top of the agent's", asyn
   );
   assert.equal(
     git(cwd, "log", "-1", "--format=%an <%ae>|%cn <%ce>|%s", head),
-    `letsgo-bot[bot] <${BOT_ID}+letsgo-bot[bot]@users.noreply.github.com>|` +
-      `letsgo-bot[bot] <${BOT_ID}+letsgo-bot[bot]@users.noreply.github.com>|` +
+    `letsgo-blog-bot[bot] <${BOT_ID}+letsgo-blog-bot[bot]@users.noreply.github.com>|` +
+      `letsgo-blog-bot[bot] <${BOT_ID}+letsgo-blog-bot[bot]@users.noreply.github.com>|` +
       "chore(content): add the cover for como-juntar",
   );
   const bytes = execFileSync("git", ["show", `${head}:${COVER_PATH}`], {
