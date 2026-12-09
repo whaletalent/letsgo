@@ -35,20 +35,6 @@ const read = (name: string) =>
 const load = (name: string) => parse(read(name)) as Workflow;
 const steps = (wf: Workflow) => Object.values(wf.jobs).flatMap((j) => j.steps);
 
-const NARROW_GIT = [
-  "Bash(git checkout -b agent/*)",
-  "Bash(git add content)",
-  "Bash(git add data)",
-  "Bash(git add content data)",
-  "Bash(git commit -m *)",
-  // Read-only git, exact: extra arguments (`--output=.npmrc`) could write files.
-  "Bash(git status)",
-  "Bash(git diff)",
-  "Bash(git diff --stat)",
-  "Bash(git diff --name-only)",
-  "Bash(git log --oneline -20)",
-];
-
 const ISSUE = "${{ needs.prepare.outputs.number }}";
 const PR = "${{ github.event.pull_request.number }}";
 
@@ -88,7 +74,6 @@ const AGENTS: Record<string, AgentSpec> = {
       "Write(./.agent/*.json)",
       "Edit(./.agent/*.json)",
       "WebFetch",
-      ...NARROW_GIT,
       "Bash(npm run content:check)",
     ],
     publishWith: {
@@ -118,7 +103,6 @@ const AGENTS: Record<string, AgentSpec> = {
       "Write(./.agent/*.json)",
       "Edit(./.agent/*.json)",
       "WebFetch",
-      ...NARROW_GIT,
       "Bash(npm run content:check)",
     ],
     publishWith: {
@@ -1197,57 +1181,59 @@ for (const [name, spec] of Object.entries(AGENTS)) {
 }
 
 for (const name of ["redator", "manutencao"]) {
-  test(`${name}: git add takes only content and data, never forced`, () => {
+  test(`${name}: the agent has no git command at all`, () => {
     const args = argv(String(claudeStep(load(name)).with?.claude_args));
     const allow = list(flag(args, "--allowedTools"));
-    const deny = list(flag(args, "--disallowedTools"));
-    const isAllowed = (cmd: string) =>
-      allow.some((r) => matches(r, cmd)) && !deny.some((r) => matches(r, cmd));
+    assert.deepEqual(
+      allow.filter((r) => /^Bash\(git\b/.test(r)),
+      [],
+      `${name}: git in the allow-list`,
+    );
     for (const cmd of [
+      "git status",
+      "git checkout -b agent/12-x",
       "git add content",
-      "git add data",
-      "git add content data",
+      "git commit -m 'feat(content): x'",
     ])
-      assert.ok(isAllowed(cmd), cmd);
-    for (const cmd of [
-      "git add -f .agent/sub",
-      "git add --force .agent/sub",
-      "git add content -f",
-      "git add content data --force",
-      "git submodule add ./x content/x",
-    ])
-      assert.ok(
-        deny.some((r) => matches(r, cmd)),
-        `${name}: not denied: ${cmd}`,
-      );
-    for (const cmd of [
-      "git add .agent",
-      "git add .agent/sub",
-      "git add .",
-      "git add -A",
-      "git add content/../.agent",
-    ])
-      assert.ok(!isAllowed(cmd), `${name}: allowed: ${cmd}`);
+      assert.ok(!allow.some((r) => matches(r, cmd)), `${name}: allowed ${cmd}`);
   });
 
-  test(`${name}: commit messages with "cd " in a word still pass`, () => {
-    const args = argv(String(claudeStep(load(name)).with?.claude_args));
-    const allow = list(flag(args, "--allowedTools"));
-    const deny = list(flag(args, "--disallowedTools"));
-    for (const cmd of [
-      "git commit -m 'feat(content): abcd-x'",
-      "git commit -m 'fix(content): abcd efg'",
-      "git checkout -b agent/12-abcd-x",
-    ]) {
-      assert.ok(
-        allow.some((r) => matches(r, cmd)),
-        `not allowed: ${cmd}`,
-      );
-      const hit = deny.filter((r) => matches(r, cmd));
-      assert.deepEqual(hit, [], `${cmd} hits ${hit.join(", ")}`);
-    }
+  test(`${name}: a later step commits only content and data`, () => {
+    const text = readFileSync(`.github/workflows/${name}.yml`, "utf8");
+    const start = text.indexOf("- name: Commit the agent's files");
+    assert.ok(start >= 0, `${name}: no commit step`);
+    const step = text.slice(start, text.indexOf("\n      - name:", start + 1));
+    assert.ok(step.includes("if: steps.claude.outcome == 'success'"));
+    assert.ok(step.includes("g add -- content data"));
+    assert.ok(!/g add -- (?!content data\n)/.test(step), "extra add");
+    assert.ok(
+      step.includes(
+        'g() { git -c core.hooksPath=/dev/null -c core.fsmonitor=false "$@"; }',
+      ),
+    );
+    assert.ok(step.includes("g diff --cached --quiet"));
+    // After the workspace check, before the output is collected.
+    assert.ok(
+      text.indexOf("- name: Check the workspace after the agent") < start,
+    );
+    assert.ok(start < text.indexOf("- name: Collect the agent's output"));
+    // data/generated is a folder before the agent runs.
+    assert.ok(
+      text.indexOf("mkdir -p data/generated") <
+        text.indexOf("- name: Run the agent"),
+    );
   });
 }
+
+test("redator: the commit step checks the slug before naming the branch", () => {
+  const text = readFileSync(".github/workflows/redator.yml", "utf8");
+  assert.ok(
+    text.includes(
+      'if [[ ! "$slug" =~ ^[a-z0-9]+(-[a-z0-9]+)*$ || ${#slug} -gt 60 ]]; then',
+    ),
+  );
+  assert.ok(text.includes('branch="agent/$ISSUE-$slug"'));
+});
 
 // git reads that write a file, or ask for more than the exact allowed forms.
 const GIT_WRITES = [

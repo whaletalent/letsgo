@@ -36,7 +36,8 @@ Expect up to 5 issues labelled `pauta-proposta` and `agente`, opened by
 ### 2.2 Redator
 
 The redator has five jobs: `prepare` (daily cap, queue, `em-redacao` label),
-`write` (the agent, read-only, commits locally and writes `.agent/pr.json`),
+`write` (the agent, read-only and without git, writes the article and `.agent/pr.json`;
+a trusted step after it commits `content/` and `data/` on the branch),
 `cover` (draws the post's cover image; the only job with the Cloudflare keys),
 `publish` (checks the bundle and commits, pushes, opens the PR) and `rollback`
 (puts the issue back in the queue if no PR came out).
