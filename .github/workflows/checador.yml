@@ -297,6 +297,13 @@ jobs:
               [[ "${e:0:2}" == *[RC]* ]] && next_is_path=1
             fi
             [[ -n "${before["$e"]:-}" ]] && continue
+            # On a pull_request the action itself copies the PR's own .claude/,
+            # CLAUDE.md and other config into .claude-pr/ (for review, never
+            # run) and adds it to .git/info/exclude. Only that ignored folder,
+            # not a link, is skipped; the agent's allow-list can't write there.
+            if [[ "$e" == "!! .claude-pr/" && -d .claude-pr && ! -L .claude-pr ]]; then
+              continue
+            fi
             if [[ ( "${e:0:2}" == "??" || "${e:0:2}" == "!!" ) && -n "${placeholder["$path"]:-}" && -f "$path" && ! -L "$path" && ! -s "$path" ]]; then
               rm -f -- "$path"
               continue
