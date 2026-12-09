@@ -90,7 +90,6 @@ const AGENTS: Record<string, AgentSpec> = {
       "Write(./.agent/*.json)",
       "Edit(./.agent/*.json)",
       "WebFetch",
-      `Bash(gh pr diff ${PR})`,
     ],
     publishWith: { contents: "read", "pull-requests": "write" },
   },
@@ -946,7 +945,14 @@ for (const [name, spec] of Object.entries(AGENTS)) {
     const allow = list(flag(args, "--allowedTools")).map(sub);
     const deny = list(flag(args, "--disallowedTools"));
     const cmds = documentedCommands(name);
-    assert.ok(cmds.length > 0);
+    // An agent that documents no command (the checador reads files only)
+    // may run none.
+    if (cmds.length === 0)
+      assert.deepEqual(
+        allow.filter((r) => r.startsWith("Bash")),
+        [],
+        `${name}: Bash allowed but no command documented`,
+      );
     for (const cmd of cmds) {
       assert.doesNotMatch(cmd, /<[^>]+>/, `unfilled placeholder in ${cmd}`);
       assert.ok(
