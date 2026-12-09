@@ -14,7 +14,6 @@ const TOOLS: Record<string, string[]> = {
     "Grep",
     "Glob",
     "WebFetch",
-    "Bash(git:*)",
     "Bash(npm run content:check)",
   ],
   checador: ["Read", "Write", "Grep", "WebFetch", "Bash(gh pr diff:*)"],
@@ -25,7 +24,6 @@ const TOOLS: Record<string, string[]> = {
     "Grep",
     "Glob",
     "WebFetch",
-    "Bash(git:*)",
     "Bash(npm run content:check)",
   ],
 };

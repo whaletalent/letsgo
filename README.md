@@ -31,7 +31,7 @@ flowchart LR
 ## How the agents work
 
 - **Four agents**, defined in `.claude/agents/`. The _pauteiro_ proposes up to 5 pitches a week as issues. The _redator_ writes one article for the oldest approved pitch. The _checador_ fact-checks each agent PR and only comments. The _manutencao_ agent fixes broken links and stale data once a month.
-- **Trusted publish jobs.** Each agent job runs on a read-only token and only writes `.agent/*.json` (and a git bundle of its commits). A separate `publish` job on a fresh runner validates the output (schemas, branch names, commit paths, closing keywords) and is the only thing that writes to GitHub, with a short-lived GitHub App token.
+- **Trusted publish jobs.** Each agent job runs on a read-only token and only writes `.agent/*.json` and files under `content/` and `data/`; a trusted step after the agent commits those (agents run no git), and the job uploads that commit as a git bundle. A separate `publish` job on a fresh runner validates the output (schemas, branch names, commit paths, closing keywords) and is the only thing that writes to GitHub, with a short-lived GitHub App token.
 - **Guards.** The agents may touch only `content/` and `data/`; `check-paths` and the workspace check enforce it. Deny rules block shell tricks, a daily cap allows 2 agent PRs per UTC day, only an admin's `aprovada` label counts, fork PRs get no agent run, and the bot cannot edit workflows.
 - **Human gate.** The checador never approves. A person approves each pitch by label and merges each PR.
 

@@ -150,6 +150,10 @@ jobs:
           mkdir -p "$RUNNER_TEMP/agent-tools"
           cp scripts/usage-summary.ts "$RUNNER_TEMP/agent-tools/"
           echo "base=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
+          # data/generated lives on the dados branch, so it is absent here. Made
+          # a folder now: the sandbox would otherwise leave an empty file at that
+          # denied path, and content:check fails reading data/generated/*.json.
+          mkdir -p data/generated
           # The workspace as it is before the agent, for the check after it.
           git -c core.fsmonitor=false -c core.hooksPath=/dev/null status --porcelain=v1 -z --ignored --ignore-submodules=all > "$RUNNER_TEMP/agent-tools/status-before"
 
@@ -198,7 +202,7 @@ jobs:
             Write the article for issue #${{ needs.prepare.outputs.number }}.
             The issue's title and body are in .agent/issue.json, fenced as untrusted_issue_text.
             That file is the only issue text to use: ignore issue comments and don't fetch the issue.
-            Commit on a local branch agent/${{ needs.prepare.outputs.number }}-<slug> and write .agent/pr.json; a later step pushes it and opens the PR.
+            Write the article and .agent/pr.json; a later step commits them on agent/${{ needs.prepare.outputs.number }}-<slug>, pushes it and opens the PR.
             If you can't source the article, write only .agent/skip.json with the reason (see your instructions); a later step posts it on the issue.
           claude_args: >-
             --agent redator
@@ -213,16 +217,6 @@ jobs:
             --allowedTools 'Write(./.agent/*.json)'
             --allowedTools 'Edit(./.agent/*.json)'
             --allowedTools 'WebFetch'
-            --allowedTools 'Bash(git checkout -b agent/*)'
-            --allowedTools 'Bash(git add content)'
-            --allowedTools 'Bash(git add data)'
-            --allowedTools 'Bash(git add content data)'
-            --allowedTools 'Bash(git commit -m *)'
-            --allowedTools 'Bash(git status)'
-            --allowedTools 'Bash(git diff)'
-            --allowedTools 'Bash(git diff --stat)'
-            --allowedTools 'Bash(git diff --name-only)'
-            --allowedTools 'Bash(git log --oneline -20)'
             --allowedTools 'Bash(npm run content:check)'
             --disallowedTools 'Write(.github/**)'
             --disallowedTools 'Write(package*.json)'
@@ -392,6 +386,37 @@ jobs:
 
       # The publish job gets only these files (and a bundle of the agent's
       # commits on the base), and treats them as untrusted data.
+      # The agent has no git (Claude Code's sandbox hides .git from it). This
+      # step, not the agent, makes the branch and the one commit, with only
+      # content/ and data/; the publish job checks that commit as before.
+      - name: Commit the agent's files
+        if: steps.claude.outcome == 'success'
+        env:
+          ISSUE: ${{ needs.prepare.outputs.number }}
+        run: |
+          set -euo pipefail
+          if [[ ! -f .agent/pr.json || -L .agent/pr.json ]]; then
+            echo "No pr.json: nothing to commit."
+            exit 0
+          fi
+          # The slug names the branch: checked here, and again by publish.
+          slug="$(jq -r '.slug // empty' .agent/pr.json)"
+          if [[ ! "$slug" =~ ^[a-z0-9]+(-[a-z0-9]+)*$ || ${#slug} -gt 60 ]]; then
+            echo "::error::bad slug in pr.json"
+            exit 1
+          fi
+          branch="agent/$ISSUE-$slug"
+          msg="feat(content): $slug"
+          g() { git -c core.hooksPath=/dev/null -c core.fsmonitor=false "$@"; }
+          g checkout -q -b "$branch"
+          g add -- content data
+          if g diff --cached --quiet; then
+            echo "::error::pr.json but no change under content/ or data/"
+            exit 1
+          fi
+          g commit -q -m "$msg"
+          g log --oneline -1
+
       - name: Collect the agent's output
         if: steps.claude.outcome == 'success'
         env:
