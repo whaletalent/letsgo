@@ -1679,6 +1679,29 @@ for (const name of [
   });
 }
 
+test("checador: the workspace check skips only the action's .claude-pr/ snapshot", () => {
+  const text = readFileSync(".github/workflows/checador.yml", "utf8");
+  const start = text.indexOf("- name: Check the workspace after the agent");
+  const check = text.slice(start, text.indexOf("\n      - name:", start + 1));
+  assert.ok(
+    check.includes(
+      'if [[ "$e" == "!! .claude-pr/" && -d .claude-pr && ! -L .claude-pr ]]; then\n              continue\n            fi',
+    ),
+  );
+  // Only the checador runs on pull_request, where the action makes it.
+  for (const name of ["manutencao", "pauteiro", "promocoes", "redator"])
+    assert.ok(
+      !readFileSync(`.github/workflows/${name}.yml`, "utf8").includes(
+        ".claude-pr",
+      ),
+      name,
+    );
+  // The agent can't write there.
+  const args = argv(String(claudeStep(load("checador")).with?.claude_args));
+  const allow = list(flag(args, "--allowedTools"));
+  assert.ok(!allow.some((r) => r.includes(".claude-pr")));
+});
+
 test("redator: the agent's skip.json is collected for the publish job", () => {
   const text = readFileSync(".github/workflows/redator.yml", "utf8");
   assert.ok(text.includes("          for f in pr.json skip.json; do"));
