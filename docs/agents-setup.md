@@ -87,10 +87,10 @@ merged unless the owner is a bypass actor of the ruleset (add yourself under
 ## 2. Store the App secrets
 
 Run these in a terminal, from the repository folder, with the `gh` CLI logged
-in as the owner. Replace `<app-id>` with the App ID from step 8.
+in as the owner. Replace `<client-id>` with the **Client ID** shown on the App's page (it starts with `Iv`; `actions/create-github-app-token` v3 deprecated the numeric App ID).
 
 ```bash
-gh secret set LETSGO_APP_ID --body "<app-id>" --repo whaletalent/letsgo
+gh secret set LETSGO_CLIENT_ID --body "<client-id>" --repo whaletalent/letsgo
 gh secret set LETSGO_APP_PRIVATE_KEY --repo whaletalent/letsgo < key.pem
 ```
 
@@ -191,7 +191,7 @@ again after a change to `labels.yml`.
 - [ ] GitHub App `letsgo-blog-bot` created (exactly that name), with the four permissions above and no webhook
 - [ ] After installing, `gh api '/users/letsgo-blog-bot%5Bbot%5D' --jq .id` prints the App's user id
 - [ ] App installed only on `whaletalent/letsgo`
-- [ ] `LETSGO_APP_ID` and `LETSGO_APP_PRIVATE_KEY` set; local `.pem` deleted
+- [ ] `LETSGO_CLIENT_ID` and `LETSGO_APP_PRIVATE_KEY` set; local `.pem` deleted
 - [ ] `CLAUDE_CODE_OAUTH_TOKEN` set; `ANTHROPIC_API_KEY` not set; usage credits off
 - [ ] `TRAVELPAYOUTS_TOKEN` set (optional)
 - [ ] Labels synced with `scripts/sync-labels.ts`
