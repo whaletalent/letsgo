@@ -16,7 +16,7 @@ const TOOLS: Record<string, string[]> = {
     "WebFetch",
     "Bash(npm run content:check)",
   ],
-  checador: ["Read", "Write", "Grep", "WebFetch", "Bash(gh pr diff:*)"],
+  checador: ["Read", "Write", "Grep", "WebFetch"],
   manutencao: [
     "Read",
     "Write",
