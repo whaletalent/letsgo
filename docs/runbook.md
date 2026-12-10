@@ -234,9 +234,9 @@ decision rule and, if needed, change `model:` in `.claude/agents/checador.md`.
 
 ## 6. Schedules
 
-Do this in week 5, after the dry run and the usage report. Adding the schedules
-is a pull request that you review and merge (the bot cannot change workflows).
-Under `on:` in each file, keep `workflow_dispatch:` and add:
+On since December 2026 (the usage report comes from the first scheduled runs).
+Changing a schedule is a pull request that you review and merge (the bot cannot
+change workflows). Under `on:` each file keeps `workflow_dispatch:` and has:
 
 `.github/workflows/pauteiro.yml`, weekly, Mondays 10:00 UTC (07:00 BRT):
 
@@ -259,8 +259,7 @@ Under `on:` in each file, keep `workflow_dispatch:` and add:
     - cron: "0 9 1 * *"
 ```
 
-Also update the "Dispatch-only for now" comment at the top of each file. GitHub
-runs schedules from the default branch only, and may delay them a few minutes.
+GitHub runs schedules from the default branch only, and may delay them a few minutes.
 Branch name for manutenção is `agent/manutencao-<YYYY-MM>`.
 
 ## 7. Daily routine (about 30 minutes)

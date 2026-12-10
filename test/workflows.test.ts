@@ -613,7 +613,7 @@ test("the bundle carries only agent/* commits on top of the base", () => {
 });
 
 for (const name of ALL) {
-  test(`${name}: top-level permissions, timeout, concurrency, no schedule`, () => {
+  test(`${name}: top-level permissions, timeout, concurrency, schedule`, () => {
     const wf = load(name);
     assert.deepEqual(wf.permissions, { contents: "read" });
     for (const job of Object.values(wf.jobs)) {
@@ -636,7 +636,17 @@ for (const name of ALL) {
         ? "agent-checador-${{ github.event.pull_request.number }}"
         : `agent-${name}`,
     );
-    assert.ok(!("schedule" in wf.on), "schedules come later");
+    // Agents with no PR trigger run on a schedule (docs/runbook.md §6) and
+    // on demand.
+    const SCHEDULES: Record<string, string> = {
+      pauteiro: "0 10 * * 1",
+      redator: "0 6 * * *",
+      manutencao: "0 9 1 * *",
+    };
+    if (name in SCHEDULES) {
+      assert.deepEqual(wf.on.schedule, [{ cron: SCHEDULES[name] }]);
+      assert.ok("workflow_dispatch" in wf.on);
+    } else assert.ok(!("schedule" in wf.on), `${name}: no schedule`);
   });
 
   test(`${name}: no bypass, no expressions inside run blocks`, () => {

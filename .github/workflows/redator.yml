@@ -13,10 +13,12 @@
 #   checked and re-encoded cover as one commit of its own, pushes and opens
 #   the PR.
 # - rollback: puts the issue back in the queue when no PR came out of it.
-# Dispatch-only for now; the daily schedule is added during rollout.
+# Nightly: 06:00 UTC (03:00 BRT); takes the oldest approved pitch, if any. Also runs on demand (workflow_dispatch).
 name: Agent - redator
 
 on:
+  schedule:
+    - cron: "0 6 * * *"
   workflow_dispatch:
 
 permissions:

@@ -27,7 +27,7 @@ const COPY: Record<
   pauteiro: {
     name: "Pauteiro",
     job: "Propõe até 5 pautas por semana",
-    trigger: "toda semana",
+    trigger: "toda segunda-feira",
     can: [
       "Ler feriados, dados vencidos e sugestões de leitores",
       "Escrever as pautas num arquivo; um job confiável abre as issues",
@@ -36,7 +36,7 @@ const COPY: Record<
   redator: {
     name: "Redator",
     job: "Escreve o artigo, cuida do SEO e prepara o PR",
-    trigger: "uma pauta aprovada por vez",
+    trigger: "toda noite, uma pauta aprovada por vez",
     can: [
       "Escrever em content/ e data/",
       "Definir título, descrição e links internos",
@@ -55,7 +55,7 @@ const COPY: Record<
   manutencao: {
     name: "Manutenção",
     job: "Links quebrados, dados vencidos e links internos",
-    trigger: "uma vez por mês",
+    trigger: "todo dia 1º",
     can: [
       "Corrigir links e atualizar dados com fonte",
       "Ligar posts antigos aos novos",
