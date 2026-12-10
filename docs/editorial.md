@@ -160,22 +160,23 @@ beat 12 weak ones.
 ### Where to look
 
 Official airline and program pages mostly don't work from the runner: tested
-on 2026-12-10, LATAM, LATAM Pass, Gol, Azul, Azul Fidelidade and Livelo
-answer 403, and Smiles' and Esfera's promo pages render their offers with
-JavaScript, so a fetch sees no offer. The publish job's link check runs from
-the same kind of server, so a link to a page that answers 403 is dropped
-anyway. Work in this order:
+on 2026-12-10, LATAM, LATAM Pass, Gol, Azul and Azul Fidelidade answer 403,
+Livelo's `/promocoes` doesn't exist, and Smiles' and Esfera's promo pages
+render their offers with JavaScript, so a fetch sees no offer. The publish
+job's link check runs from the same kind of server, so a link to a page that
+answers 403 is dropped anyway. Work in this order:
 
 1. The news pages that opened with current offers: `pontospravoar.com`,
    `melhoresdestinos.com.br` and `passageirodeprimeira.com`. Open each home
    page, pick the posts of the current week about a fare, a transfer bonus, a
    points sale or an award sale, and open each post you use.
-2. `smiles.com.br/home`: its banners carry the current campaigns. Use one only
-   when the campaign's own page states the number.
-3. WebSearch for an offer you saw in step 1, to find a page with its rules.
+2. The program pages that opened: `livelo.com.br/ofertas` (transfer bonuses
+   and points offers) and `smiles.com.br/home` (its banners carry the current
+   campaigns). Use an offer only when the page you link states the number.
+3. WebSearch for an offer you saw in steps 1 or 2, to find a page with its rules.
 
-Before writing an empty list, open all three news home pages and at least 5
-posts. An empty list is right only when none of them shows a current offer
+Before writing an empty list, open all three news home pages, both program
+pages and at least 5 posts. An empty list is right only when none of them shows a current offer
 with its number.
 
 ### Links
