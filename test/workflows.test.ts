@@ -113,7 +113,7 @@ const AGENTS: Record<string, AgentSpec> = {
   // The pauteiro's promo run: one file out, web reads, no Bash at all.
   promocoes: {
     agent: "pauteiro",
-    maxTurns: 20,
+    maxTurns: 30,
     allowed: [
       "Read(./**)",
       "Write(./.agent/promos.json)",
