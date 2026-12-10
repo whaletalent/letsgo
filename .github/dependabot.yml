@@ -15,6 +15,10 @@ updates:
       # ERESOLVE). Remove this once it does.
       - dependency-name: typescript
         versions: [">=7"]
+      # The site builds and runs on Node 24 (.nvmrc, CI): its types must match.
+      # Move this together with the Node version.
+      - dependency-name: "@types/node"
+        versions: [">=25"]
   - package-ecosystem: github-actions
     directory: /
     schedule:
