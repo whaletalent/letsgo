@@ -3,10 +3,12 @@
 # in .agent/. The agent's token is read-only: it commits locally and writes
 # .agent/pr.json (and .agent/issue.json for what it can't fix); the publish
 # job checks the commits, pushes and opens the PR and the issue.
-# Dispatch-only for now; the monthly schedule is added during rollout.
+# Monthly: day 1, 09:00 UTC. Also runs on demand (workflow_dispatch).
 name: Agent - manutencao
 
 on:
+  schedule:
+    - cron: "0 9 1 * *"
   workflow_dispatch:
 
 permissions:

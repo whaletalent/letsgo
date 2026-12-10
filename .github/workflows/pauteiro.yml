@@ -1,10 +1,12 @@
 # Pauteiro: proposes up to 5 article pitches as issues, from a context pack
 # built here (.agent/context.json). The agent only reads GitHub and writes
 # .agent/pitches.json; the publish job opens the issues with fixed labels.
-# Dispatch-only for now; the weekly schedule is added during rollout.
+# Weekly: Mondays 10:00 UTC (07:00 BRT). Also runs on demand (workflow_dispatch).
 name: Agent - pauteiro
 
 on:
+  schedule:
+    - cron: "0 10 * * 1"
   workflow_dispatch:
 
 permissions:
