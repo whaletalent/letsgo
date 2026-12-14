@@ -76,5 +76,17 @@
     "priceBRL": 4068,
     "departDate": "2027-07-24",
     "fetchedAt": "2026-12-13"
+  },
+  {
+    "to": "BSB",
+    "priceBRL": 928,
+    "departDate": "2027-02-18",
+    "fetchedAt": "2026-12-14"
+  },
+  {
+    "to": "FLN",
+    "priceBRL": 1259,
+    "departDate": "2027-02-05",
+    "fetchedAt": "2026-12-14"
   }
 ]
