@@ -132,6 +132,12 @@
     "fetchedAt": "2026-12-15"
   },
   {
+    "to": "CGR",
+    "priceBRL": 1447,
+    "departDate": "2027-02-19",
+    "fetchedAt": "2026-12-16"
+  },
+  {
     "to": "FLN",
     "priceBRL": 689,
     "departDate": "2027-03-10",
@@ -139,8 +145,8 @@
   },
   {
     "to": "LIS",
-    "priceBRL": 5634,
-    "departDate": "2027-02-06",
+    "priceBRL": 4968,
+    "departDate": "2027-03-06",
     "fetchedAt": "2026-12-16"
   },
   {

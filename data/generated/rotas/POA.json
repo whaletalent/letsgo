@@ -409,14 +409,14 @@
   },
   {
     "to": "FEN",
-    "priceBRL": 2118,
-    "departDate": "2027-03-03",
+    "priceBRL": 2458,
+    "departDate": "2027-03-09",
     "fetchedAt": "2026-12-16"
   },
   {
     "to": "FLN",
     "priceBRL": 375,
-    "departDate": "2027-02-04",
+    "departDate": "2027-02-12",
     "fetchedAt": "2026-12-16"
   },
   {
@@ -427,14 +427,14 @@
   },
   {
     "to": "NYC",
-    "priceBRL": 4674,
+    "priceBRL": 4782,
     "departDate": "2027-02-07",
     "fetchedAt": "2026-12-16"
   },
   {
     "to": "SCL",
-    "priceBRL": 1867,
-    "departDate": "2027-03-09",
+    "priceBRL": 2058,
+    "departDate": "2027-04-15",
     "fetchedAt": "2026-12-16"
   }
 ]

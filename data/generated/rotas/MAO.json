@@ -247,8 +247,8 @@
   },
   {
     "to": "FLN",
-    "priceBRL": 1422,
-    "departDate": "2027-02-01",
+    "priceBRL": 1480,
+    "departDate": "2027-06-02",
     "fetchedAt": "2026-12-16"
   },
   {
@@ -265,7 +265,7 @@
   },
   {
     "to": "SLZ",
-    "priceBRL": 4358,
+    "priceBRL": 4345,
     "departDate": "2026-12-19",
     "fetchedAt": "2026-12-16"
   }

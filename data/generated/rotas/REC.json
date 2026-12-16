@@ -409,8 +409,8 @@
   },
   {
     "to": "BSB",
-    "priceBRL": 1155,
-    "departDate": "2027-03-26",
+    "priceBRL": 1239,
+    "departDate": "2027-01-08",
     "fetchedAt": "2026-12-16"
   },
   {
@@ -421,13 +421,13 @@
   },
   {
     "to": "CGR",
-    "priceBRL": 1704,
+    "priceBRL": 1699,
     "departDate": "2027-03-03",
     "fetchedAt": "2026-12-16"
   },
   {
     "to": "FEN",
-    "priceBRL": 1001,
+    "priceBRL": 946,
     "departDate": "2027-01-24",
     "fetchedAt": "2026-12-16"
   },
@@ -451,8 +451,8 @@
   },
   {
     "to": "SCL",
-    "priceBRL": 2790,
-    "departDate": "2027-03-26",
+    "priceBRL": 1813,
+    "departDate": "2027-04-02",
     "fetchedAt": "2026-12-16"
   },
   {
