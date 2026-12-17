@@ -420,6 +420,36 @@ export type Call = {
   body?: Record<string, unknown>;
 };
 
+// Case, accents, punctuation and spacing don't make a title new.
+export function sameTitleKey(title: string): string {
+  return title
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, " ")
+    .trim();
+}
+
+// Drops pitches whose title matches an existing pitch issue or an earlier
+// pitch of the same run. Returns the kept pitches and the dropped titles.
+export function dedupePitches<T extends { title: string }>(
+  pitches: T[],
+  existing: string[],
+): { kept: T[]; dropped: string[] } {
+  const seen = new Set(existing.map(sameTitleKey));
+  const kept: T[] = [];
+  const dropped: string[] = [];
+  for (const p of pitches) {
+    const key = sameTitleKey(p.title);
+    if (seen.has(key)) dropped.push(p.title);
+    else {
+      seen.add(key);
+      kept.push(p);
+    }
+  }
+  return { kept, dropped };
+}
+
 export function planPitches(
   pitches: z.infer<typeof pitchesSchema>,
   repo: string,
@@ -532,6 +562,9 @@ export function planReview(
 export type Deps = {
   api: (call: Call) => void;
   push: (sha: string, branch: string) => void;
+  // Titles of every pitch issue already opened (open or closed). Without it,
+  // no pitch is checked against existing ones (tests only: the CLI passes it).
+  pitchTitles?: () => string[];
   cwd?: string;
   now?: Date;
 };
@@ -571,7 +604,13 @@ export function publish(agent: string, env: Env, deps: Deps): string[] {
   let pr: Call | undefined;
 
   if (agent === "pauteiro") {
-    calls.push(...planPitches(need(pitchesSchema, "pitches.json"), repo));
+    const { kept, dropped } = dedupePitches(
+      need(pitchesSchema, "pitches.json"),
+      deps.pitchTitles?.() ?? [],
+    );
+    for (const t of dropped)
+      notes.push(`skipped a pitch already proposed: ${JSON.stringify(t)}`);
+    calls.push(...planPitches(kept, repo));
   } else if (agent === "checador") {
     const n = positive(env.PR, "PR");
     calls.push(...planReview(need(reviewSchema, "review.json"), repo, n));
@@ -708,6 +747,30 @@ export function publish(agent: string, env: Env, deps: Deps): string[] {
   return done;
 }
 
+// Every pitch issue, open or closed, so a rejected pitch is not reopened. A
+// failure throws: the run publishes nothing rather than risk duplicates.
+function listPitchTitles(repo: string): string[] {
+  const out = execFileSync(
+    "gh",
+    [
+      "issue",
+      "list",
+      "--repo",
+      repo,
+      "--label",
+      LABELS.pitch[0],
+      "--state",
+      "all",
+      "--limit",
+      "500",
+      "--json",
+      "title",
+    ],
+    { encoding: "utf8", stdio: ["ignore", "pipe", "pipe"] },
+  );
+  return (JSON.parse(out) as { title: string }[]).map((i) => i.title);
+}
+
 // gh api with the JSON body in a file: no model text on any command line.
 function ghApi(call: Call): void {
   const tmp = mkdtempSync(join(tmpdir(), "publish-"));
@@ -785,6 +848,7 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
     const done = publish(agent, process.env, {
       api: ghApi,
       push: gitPush(process.env),
+      pitchTitles: () => listPitchTitles(process.env.GITHUB_REPOSITORY ?? ""),
     });
     summary(
       `### Published (${agent})\n\n${done.map((d) => `- ${d}`).join("\n")}`,

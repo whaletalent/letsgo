@@ -21,6 +21,7 @@ import {
   checkCover,
   checkClosingRefs,
   currentMonth,
+  dedupePitches,
   issueSchema,
   parseOutput,
   pitchesSchema,
@@ -166,6 +167,51 @@ test("pauteiro: labels come from the script, so aprovada is impossible", () => {
     ]);
   }
   assert.doesNotMatch(JSON.stringify(r.calls), /aprovada/);
+});
+
+test("dedupePitches: case, accents and punctuation don't make a title new", () => {
+  const { kept, dropped } = dedupePitches(
+    [
+      { title: "Réveillon 2027: ainda dá para achar passagem barata?" },
+      { title: "reveillon 2027 - ainda da para achar passagem barata" },
+      { title: "Independência 2027: vale emendar?" },
+      { title: "INDEPENDENCIA 2027, vale emendar" },
+    ],
+    ["Réveillon 2027: ainda dá para achar passagem barata?"],
+  );
+  assert.deepEqual(
+    kept.map((p) => p.title),
+    ["Independência 2027: vale emendar?"],
+  );
+  assert.equal(dropped.length, 3);
+});
+
+test("pauteiro: a pitch already proposed is not opened again", () => {
+  const r = recorder();
+  const dir = agentDir({
+    "pitches.json": [
+      {
+        ...pitch(1),
+        title: "Réveillon 2027: ainda dá para achar passagem barata?",
+      },
+      pitch(2),
+    ],
+  });
+  const done = publish(
+    "pauteiro",
+    { GITHUB_REPOSITORY: REPO, AGENT_DIR: dir },
+    {
+      ...r.deps(),
+      pitchTitles: () => [
+        "Réveillon 2027: ainda dá para achar passagem barata?",
+      ],
+    },
+  );
+  assert.deepEqual(
+    r.calls.map((c) => c.body?.title),
+    [pitch(2).title],
+  );
+  assert.ok(done.some((d) => /skipped a pitch already proposed/.test(d)));
 });
 
 test("titles with $IFS or -l travel as data, verbatim", () => {
