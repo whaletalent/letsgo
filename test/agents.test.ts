@@ -6,7 +6,7 @@ import { parse } from "yaml";
 const DIR = ".claude/agents";
 
 const TOOLS: Record<string, string[]> = {
-  pauteiro: ["Read", "Write", "Bash(gh issue list:*)", "WebSearch", "WebFetch"],
+  pauteiro: ["Read", "Write", "WebSearch", "WebFetch"],
   redator: [
     "Read",
     "Write",

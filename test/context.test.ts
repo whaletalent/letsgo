@@ -41,6 +41,7 @@ test("pauteiroPack truncates and wraps untrusted text", () => {
     holidays: [],
     stale: [],
     recentTitles: ["Post A"],
+    pitches: [{ number: 31, title: "Réveillon 2027", state: "CLOSED" }],
   });
   const parsed = JSON.parse(json);
   const s = parsed.suggestions[0];
@@ -48,6 +49,9 @@ test("pauteiroPack truncates and wraps untrusted text", () => {
   assert.equal(s.body.untrusted_reader_text.length, 1500);
   assert.deepEqual(s.title, { untrusted_reader_text: "Oi" });
   assert.deepEqual(parsed.recentTitles, ["Post A"]);
+  assert.deepEqual(parsed.pitches, [
+    { number: 31, state: "closed", title: "Réveillon 2027" },
+  ]);
 });
 
 test("a body with a quote-brace and fence cannot break out", () => {
@@ -57,6 +61,7 @@ test("a body with a quote-brace and fence cannot break out", () => {
     holidays: [],
     stale: [],
     recentTitles: [],
+    pitches: [],
   });
   const parsed = JSON.parse(json);
   assert.equal(parsed.suggestions.length, 1);
@@ -287,6 +292,7 @@ test("truncation never splits an emoji", async () => {
       holidays: [],
       stale: [],
       recentTitles: [],
+      pitches: [],
     }),
   );
   const out = parsed.suggestions[0].body.untrusted_reader_text as string;

@@ -21,6 +21,7 @@ export function pauteiroPack(input: {
   holidays: Holiday[];
   stale: StaleItem[];
   recentTitles: string[];
+  pitches: { number: number; title: string; state: string }[];
 }): string {
   return JSON.stringify(
     {
@@ -33,6 +34,13 @@ export function pauteiroPack(input: {
       holidays: input.holidays,
       stale: input.stale,
       recentTitles: input.recentTitles,
+      // Pitches already proposed, open or closed (a closed one was rejected
+      // or written): titles are the bot's, issue edits need write access.
+      pitches: input.pitches.map((p) => ({
+        number: p.number,
+        state: p.state.toLowerCase(),
+        title: truncate(p.title, MAX_TITLE),
+      })),
     },
     null,
     2,
@@ -73,6 +81,27 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
     ),
   ) as { number: number; title: string; body: string }[];
 
+  const pitches = JSON.parse(
+    execFileSync(
+      "gh",
+      [
+        "issue",
+        "list",
+        "--repo",
+        repo,
+        "--label",
+        "pauta-proposta",
+        "--state",
+        "all",
+        "--limit",
+        "500",
+        "--json",
+        "number,title,state",
+      ],
+      { encoding: "utf8", stdio: ["ignore", "pipe", "pipe"] },
+    ),
+  ) as { number: number; title: string; state: string }[];
+
   const { getPosts } = await import("../../src/lib/content");
   const { holidays } = await import("../../src/lib/calc/holidays");
   const { staleItems, collectDated } = await import("./stale-data");
@@ -85,8 +114,11 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
     recentTitles: getPosts()
       .slice(0, 30)
       .map((p) => p.title),
+    pitches,
   });
   mkdirSync(".agent", { recursive: true });
   writeFileSync(".agent/context.json", `${pack}\n`);
-  console.log(`Wrote .agent/context.json (${suggestions.length} suggestions).`);
+  console.log(
+    `Wrote .agent/context.json (${suggestions.length} suggestions, ${pitches.length} pitches).`,
+  );
 }

@@ -58,7 +58,6 @@ const AGENTS: Record<string, AgentSpec> = {
       "Read(./**)",
       "Write(./.agent/*.json)",
       "Edit(./.agent/*.json)",
-      "Bash(gh issue list:*)",
       "WebSearch",
     ],
     publishWith: { contents: "read", issues: "write" },

@@ -123,7 +123,6 @@ jobs:
             --allowedTools 'Read(./**)'
             --allowedTools 'Write(./.agent/*.json)'
             --allowedTools 'Edit(./.agent/*.json)'
-            --allowedTools 'Bash(gh issue list:*)'
             --allowedTools 'WebSearch'
             --disallowedTools 'Write(.github/**)'
             --disallowedTools 'Write(package*.json)'
