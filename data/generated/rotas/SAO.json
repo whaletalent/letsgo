@@ -646,5 +646,77 @@
     "priceBRL": 754,
     "departDate": "2027-09-01",
     "fetchedAt": "2026-12-16"
+  },
+  {
+    "to": "BSB",
+    "priceBRL": 403,
+    "departDate": "2027-05-11",
+    "fetchedAt": "2026-12-17"
+  },
+  {
+    "to": "BUE",
+    "priceBRL": 1569,
+    "departDate": "2027-06-07",
+    "fetchedAt": "2026-12-17"
+  },
+  {
+    "to": "CGR",
+    "priceBRL": 604,
+    "departDate": "2027-01-30",
+    "fetchedAt": "2026-12-17"
+  },
+  {
+    "to": "CTG",
+    "priceBRL": 2558,
+    "departDate": "2027-06-08",
+    "fetchedAt": "2026-12-17"
+  },
+  {
+    "to": "FEN",
+    "priceBRL": 1385,
+    "departDate": "2027-05-25",
+    "fetchedAt": "2026-12-17"
+  },
+  {
+    "to": "FLN",
+    "priceBRL": 295,
+    "departDate": "2027-05-01",
+    "fetchedAt": "2026-12-17"
+  },
+  {
+    "to": "JJD",
+    "priceBRL": 1283,
+    "departDate": "2027-08-10",
+    "fetchedAt": "2026-12-17"
+  },
+  {
+    "to": "LIS",
+    "priceBRL": 3786,
+    "departDate": "2027-04-19",
+    "fetchedAt": "2026-12-17"
+  },
+  {
+    "to": "MAD",
+    "priceBRL": 3221,
+    "departDate": "2027-04-01",
+    "fetchedAt": "2026-12-17"
+  },
+  {
+    "to": "NYC",
+    "priceBRL": 3102,
+    "departDate": "2027-03-30",
+    "fetchedAt": "2026-12-17"
+  },
+  {
+    "to": "SCL",
+    "priceBRL": 1021,
+    "departDate": "2027-06-01",
+    "fetchedAt": "2026-12-17"
+  },
+  {
+    "to": "SLZ",
+    "priceBRL": 762,
+    "departDate": "2027-03-05",
+    "fetchedAt": "2026-12-17"
   }
 ]
