@@ -46,6 +46,8 @@ function Orbit({ reduced }: { reduced: boolean }) {
         strokeDasharray="2 7"
       />
       <g transform={reduced ? "translate(300 470)" : undefined}>
+        {/* Red ring around the plane: it moves (and turns) with it. */}
+        <circle r="38" fill="none" stroke="#F2603F" strokeWidth="2.5" />
         {/* The letsGo plane; its nose points up-left in the source,
             so it is turned to face +x, the direction of travel. */}
         <g transform="rotate(150) scale(0.5) translate(-67.5 -45)">
@@ -65,19 +67,51 @@ function Orbit({ reduced }: { reduced: boolean }) {
   );
 }
 
-export function Hero({
-  lisbon,
-}: {
-  lisbon: {
-    milesFrom: Record<string, number>;
-    verified: boolean;
-    checkedAt: string;
-  } | null;
-}) {
+export type HeroDestination = {
+  slug: string;
+  name: string;
+  iata?: string;
+  milesFrom: Record<string, number>;
+  verified: boolean;
+  checkedAt: string;
+};
+
+// How long each destination stays in the hero before the next one.
+export const HERO_ROTATE_MS = 5000;
+
+export function Hero({ destinations }: { destinations: HeroDestination[] }) {
   const { city, cities, setCity } = useCity();
   const reduced = usePrefersReducedMotion();
-  const miles = lisbon?.milesFrom[city.iata];
-  const photo = cityPhoto("lisboa");
+  // Only destinations with a price from this origin and a photo; the first
+  // one (Lisboa, put first by the page) is what a reader sees on load.
+  const shown = destinations.filter(
+    (d) => d.milesFrom[city.iata] && cityPhoto(d.slug),
+  );
+  const [index, setIndex] = useState(0);
+  const [previous, setPrevious] = useState<string | null>(null);
+  const [paused, setPaused] = useState(false);
+  const current = shown.length > 0 ? shown[index % shown.length] : undefined;
+
+  // A new origin may have a different list: start again from the first.
+  useEffect(() => {
+    setIndex(0);
+    setPrevious(null);
+  }, [city.iata]);
+
+  // Every 5 s the next destination, unless the reader prefers less motion or
+  // is pointing at / focused inside the picture (WCAG 2.2.2: pause on demand).
+  useEffect(() => {
+    if (reduced || paused || shown.length < 2) return;
+    const timer = setTimeout(() => {
+      setPrevious(current?.slug ?? null);
+      setIndex((i) => (i + 1) % shown.length);
+    }, HERO_ROTATE_MS);
+    return () => clearTimeout(timer);
+  }, [reduced, paused, shown.length, index, current?.slug]);
+
+  const miles = current?.milesFrom[city.iata];
+  const photo = cityPhoto(current?.slug ?? "lisboa");
+  const previousPhoto = previous ? cityPhoto(previous) : undefined;
 
   return (
     <section
@@ -87,7 +121,8 @@ export function Hero({
       <div className="flex min-w-0 flex-[1_1_480px] flex-col gap-7">
         <p className="mono rise flex items-center gap-2.5 text-xs uppercase text-muted">
           <span aria-hidden="true" className="size-2 rounded-full bg-accent" />
-          Projeto de portfólio · escrito por agentes, aprovado por gente
+          Projeto de portfólio · escrito por agentes, revisado por quem ama
+          viajar
         </p>
         <h1
           className="serif rise text-[clamp(60px,8.6vw,132px)] leading-[0.9] tracking-[-0.035em]"
@@ -152,6 +187,10 @@ export function Hero({
       <div
         className="rise flex min-w-0 flex-[1_1_440px] justify-center"
         style={{ animationDelay: "200ms" }}
+        onPointerEnter={() => setPaused(true)}
+        onPointerLeave={() => setPaused(false)}
+        onFocus={() => setPaused(true)}
+        onBlur={() => setPaused(false)}
       >
         <div className="relative aspect-square w-[min(100%,600px)]">
           {/* Photo and orbit share one SVG, so the plane can pass behind
@@ -161,7 +200,7 @@ export function Hero({
           <svg
             viewBox="0 0 600 600"
             role="img"
-            aria-label={photo?.alt ?? "Lisboa"}
+            aria-label={photo?.alt ?? current?.name ?? "Lisboa"}
             className="absolute inset-0 size-full overflow-visible"
           >
             <defs>
@@ -180,8 +219,23 @@ export function Hero({
               <Orbit reduced={reduced} />
             </g>
             <circle cx="300" cy="300" r="252" fill="#E2ECE8" />
+            {/* The outgoing photo stays under the incoming one while it
+                fades in, so the swap is a crossfade, never a flash. */}
+            {previousPhoto && previousPhoto.src !== photo?.src ? (
+              <image
+                key={`prev-${previousPhoto.src}`}
+                href={withBase(previousPhoto.src)}
+                x="48"
+                y="48"
+                width="504"
+                height="504"
+                preserveAspectRatio="xMidYMid slice"
+                clipPath="url(#hero-photo)"
+              />
+            ) : null}
             {photo ? (
               <image
+                key={photo.src}
                 href={withBase(photo.src)}
                 x="48"
                 y="48"
@@ -189,6 +243,7 @@ export function Hero({
                 height="504"
                 preserveAspectRatio="xMidYMid slice"
                 clipPath="url(#hero-photo)"
+                className={previous ? "fade-in" : undefined}
               />
             ) : null}
             <g transform="rotate(-24 300 300)" clipPath="url(#orbit-near)">
@@ -202,24 +257,24 @@ export function Hero({
               className="size-full object-cover"
             />
           </div>
-          {miles ? (
-            <div className="glass absolute top-[6%] right-[-2%] min-w-[200px] rounded-[22px] border border-white/60 p-4 shadow-[0_18px_40px_-18px_rgba(16,32,31,0.35)]">
-              <div className="mono flex items-center gap-2 text-xs text-muted">
+          {current && miles ? (
+            <div
+              key={`${current.slug}-${city.iata}`}
+              className={`glass-accent absolute top-[6%] right-[-2%] min-w-[200px] rounded-[22px] border border-white/40 p-4 text-ink shadow-[0_18px_40px_-18px_rgba(16,32,31,0.35)] ${previous ? "swap-in" : ""}`}
+            >
+              <div className="mono flex items-center gap-2 text-xs text-ink/75">
                 <span>{city.iata}</span>
                 <span aria-hidden="true">→</span>
-                <span>LIS</span>
+                <span>{current.iata ?? current.name}</span>
               </div>
               <div className="serif mt-1.5 text-[32px] leading-[1.1]">
-                Lisboa
+                {current.name}
               </div>
-              <div className="mt-0.5 text-sm text-muted">
-                a partir de{" "}
-                <b className="text-ink">{formatMiles(miles)} milhas</b>
+              <div className="mt-0.5 text-sm text-ink/80">
+                a partir de <b>{formatMiles(miles)} milhas</b>
               </div>
-              <div className="mono mt-1 text-[11px] uppercase text-muted">
-                {lisbon
-                  ? estimateLabel(lisbon, formatDate)
-                  : "estimativa · ainda não conferida"}
+              <div className="mono mt-1 text-[11px] uppercase text-ink/75">
+                {estimateLabel(current, formatDate)}
               </div>
             </div>
           ) : null}

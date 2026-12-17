@@ -96,3 +96,15 @@ test.describe("promo rail", () => {
     expect(after).toBe(before);
   });
 });
+
+test("blog search lists matching promo cards with their link", async ({
+  page,
+}) => {
+  await page.clock.setFixedTime(new Date("2026-12-07T12:00:00"));
+  await page.goto("/blog/");
+  await page.getByLabel("Buscar no blog").fill("miami");
+  const link = page.getByRole("link", { name: "Miami por 17 mil milhas" });
+  await expect(link).toBeVisible();
+  await expect(link).toHaveAttribute("href", "https://www.smiles.com.br/");
+  await expect(link).toHaveAttribute("target", "_blank");
+});

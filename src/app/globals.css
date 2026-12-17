@@ -253,6 +253,43 @@ body {
   }
 }
 
+/* The hero's destination card: the theme's red, translucent. */
+.glass-accent {
+  background: rgba(242, 96, 63, 0.55);
+  backdrop-filter: blur(16px) saturate(160%);
+  -webkit-backdrop-filter: blur(16px) saturate(160%);
+}
+
+@media (prefers-reduced-transparency: reduce) {
+  .glass-accent {
+    background: var(--color-accent) !important;
+    backdrop-filter: none !important;
+  }
+}
+
+/* Hero swap: the next destination's card settles in, its photo fades in. */
+@keyframes swap-in {
+  from {
+    opacity: 0;
+    transform: translateY(10px);
+    filter: blur(6px);
+  }
+}
+
+.swap-in {
+  animation: swap-in 500ms var(--ease-out-expo) both;
+}
+
+@keyframes fade-in {
+  from {
+    opacity: 0;
+  }
+}
+
+.fade-in {
+  animation: fade-in 700ms var(--ease-out-expo) both;
+}
+
 .glass {
   background: rgba(245, 242, 236, 0.72);
   backdrop-filter: blur(20px) saturate(180%);

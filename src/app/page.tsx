@@ -20,7 +20,18 @@ export default function Home() {
   const destinations = [...getDestinations()];
   const pillars = getPillars();
   const latest = getPosts().slice(0, 3);
-  const lisbon = destinations.find((d) => d.slug === "lisboa");
+  // Lisboa first (the hero opens on it), then the other destinations.
+  const heroDestinations = [
+    ...destinations.filter((d) => d.slug === "lisboa"),
+    ...destinations.filter((d) => d.slug !== "lisboa"),
+  ].map((d) => ({
+    slug: d.slug,
+    name: d.name,
+    iata: d.iata,
+    milesFrom: d.milesFrom,
+    verified: d.verified,
+    checkedAt: d.checkedAt,
+  }));
   const data = readPromos(generatedDir(), buildDate());
   const rail =
     data ??
@@ -30,7 +41,7 @@ export default function Home() {
 
   return (
     <main>
-      <Hero lisbon={lisbon ?? null} />
+      <Hero destinations={heroDestinations} />
       {rail ? (
         <PromoRail promos={rail.promos} checkedAt={rail.updatedAt} />
       ) : null}

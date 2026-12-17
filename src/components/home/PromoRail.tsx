@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { isStale } from "@/lib/promo-dates";
+import { isStale, localToday } from "@/lib/promo-dates";
 import type { Promo } from "@/lib/promos";
 import { WRAP } from "./SectionHead";
 
@@ -14,13 +14,6 @@ const shortDate = (iso: string) => {
 const SPEED = 28;
 // Movement before a press counts as a drag (and its click is swallowed).
 const DRAG_SLOP = 6;
-
-// The visitor's local day as YYYY-MM-DD (not UTC, so a card ends at their midnight).
-const localToday = () => {
-  const d = new Date();
-  const pad = (n: number) => String(n).padStart(2, "0");
-  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
-};
 
 function Card({ p, hidden }: { p: Promo; hidden?: boolean }) {
   return (
