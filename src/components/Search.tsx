@@ -1,7 +1,10 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { withBase } from "@/lib/format";
+import { localToday } from "@/lib/promo-dates";
+import { matchPromos } from "@/lib/promo-search";
+import type { Promo } from "@/lib/promos";
 
 type Result = { url: string; title: string; excerpt: string };
 type Pagefind = {
@@ -34,9 +37,20 @@ function link(url: string): string {
 }
 
 // Full-text results from the Pagefind index, for the query typed in the blog
-// search box. Only article bodies are indexed.
-export function Search({ query }: { query: string }) {
+// search box (only article bodies are indexed), plus the current promo cards
+// whose title, highlight or source match.
+export function Search({
+  query,
+  promos = [],
+}: {
+  query: string;
+  promos?: readonly Promo[];
+}) {
   const q = query.trim();
+  const promoHits = useMemo(
+    () => (q === "" ? [] : matchPromos(promos, q, localToday())),
+    [promos, q],
+  );
   const [state, setState] = useState<State>("idle");
   const [results, setResults] = useState<Result[]>([]);
 
@@ -73,12 +87,34 @@ export function Search({ query }: { query: string }) {
     };
   }, [q]);
 
-  if (q === "" || state === "idle") return null;
+  if (q === "" || (state === "idle" && promoHits.length === 0)) return null;
   return (
     <div
       aria-live="polite"
       className="rounded-3xl bg-white p-5 text-[15px] text-muted"
     >
+      {promoHits.length > 0 && (
+        <div className="mb-4 border-b border-ink/10 pb-4">
+          <p className="mono mb-3 text-xs uppercase">Promoções</p>
+          <ul className="flex flex-col gap-3">
+            {promoHits.map((p) => (
+              <li key={p.url}>
+                <a
+                  href={p.url}
+                  target="_blank"
+                  rel="nofollow noopener noreferrer"
+                  className="font-semibold text-ink"
+                >
+                  {p.title}
+                </a>
+                <p className="mt-1">
+                  <b className="text-ink">{p.highlight}</b> · {p.source}
+                </p>
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
       {state === "unavailable" && <p>Busca disponível no site publicado</p>}
       {state === "loading" && <p>Buscando…</p>}
       {state === "ready" && results.length === 0 && (

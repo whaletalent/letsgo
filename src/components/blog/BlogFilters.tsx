@@ -11,6 +11,7 @@ import {
   type PostSummary,
 } from "@/lib/filter-posts";
 import { FORMATS, FORMAT_SLUGS, type PillarSlug } from "@/lib/taxonomy";
+import type { Promo } from "@/lib/promos";
 
 type Pillar = { slug: PillarSlug; name: string };
 
@@ -25,10 +26,12 @@ export function BlogFilters({
   posts,
   pillars,
   featured,
+  promos = [],
 }: {
   posts: PostSummary[];
   pillars: Pillar[];
   featured?: PostSummary;
+  promos?: Promo[];
 }) {
   const [f, setF] = useState<PostFilters>(INITIAL);
   const set = (patch: Partial<PostFilters>) =>
@@ -75,7 +78,7 @@ export function BlogFilters({
               onChange={(e) => set({ q: e.target.value })}
               className="h-14 rounded-full border border-ink/10 bg-white px-5 text-base text-ink outline-none focus-visible:ring-2 focus-visible:ring-sea"
             />
-            <Search query={f.q} />
+            <Search query={f.q} promos={promos} />
           </div>
         </div>
         <div

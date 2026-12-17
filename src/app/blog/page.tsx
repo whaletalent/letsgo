@@ -4,6 +4,7 @@ import { BlogFilters } from "@/components/blog/BlogFilters";
 import type { PostSummary } from "@/lib/filter-posts";
 import { getPillars, getPosts } from "@/lib/content";
 import { withBase } from "@/lib/format";
+import { buildDate, generatedDir, readPromos } from "@/lib/promos";
 
 export const metadata: Metadata = {
   title: "Blog",
@@ -28,10 +29,17 @@ export default function BlogPage() {
     (s) => posts.find((p) => p.slug === s.slug)?.type === "guia",
   );
   const pillars = getPillars().map(({ slug, name }) => ({ slug, name }));
+  // The current promo cards, so the search box finds them too.
+  const promos = readPromos(generatedDir(), buildDate())?.promos ?? [];
 
   return (
     <main>
-      <BlogFilters posts={summaries} pillars={pillars} featured={featured} />
+      <BlogFilters
+        posts={summaries}
+        pillars={pillars}
+        featured={featured}
+        promos={promos}
+      />
       <section className="bg-mint py-[clamp(64px,8vw,112px)]">
         <div className="mx-auto flex max-w-[1320px] flex-wrap items-center justify-between gap-8 px-[clamp(16px,3vw,40px)]">
           <div className="max-w-[640px]">

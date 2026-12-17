@@ -164,3 +164,27 @@ test("the pipeline heading spells the agent count in words", async ({
     "polite",
   );
 });
+
+test("hero card starts on Lisboa and moves to another destination every 5 s", async ({
+  page,
+}) => {
+  await page.clock.install({ time: new Date("2026-12-07T12:00:00") });
+  await page.goto("/");
+  const card = page.locator("#topo .glass-accent");
+  await expect(card).toContainText("Lisboa");
+  await page.clock.runFor(5500);
+  await expect(card).not.toContainText("Lisboa");
+  await expect(card).toContainText("milhas");
+});
+
+test("hero card stays put when the reader prefers less motion", async ({
+  page,
+}) => {
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await page.clock.install({ time: new Date("2026-12-07T12:00:00") });
+  await page.goto("/");
+  const card = page.locator("#topo .glass-accent");
+  await expect(card).toContainText("Lisboa");
+  await page.clock.runFor(11000);
+  await expect(card).toContainText("Lisboa");
+});
