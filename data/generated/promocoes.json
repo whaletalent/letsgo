@@ -1,33 +1,48 @@
 {
-  "updatedAt": "2026-12-16",
+  "updatedAt": "2026-12-17",
   "items": [
     {
-      "title": "São Paulo a Casablanca em Avios Finnair",
-      "highlight": "17.500 Avios + taxas",
-      "url": "https://passageirodeprimeira.com/muito-barato-voe-para-casablanca-por-17-mil-avios-finnair-plus/",
-      "source": "passageirodeprimeira.com",
-      "checkedAt": "2026-12-16"
-    },
-    {
-      "title": "Passagens para Santiago do Chile",
-      "highlight": "a partir de R$ 1.258 ida e volta",
-      "url": "https://www.melhoresdestinos.com.br/promocao/neve-no-chile-baixou-voos-santiago-1178",
-      "source": "melhoresdestinos.com.br",
-      "checkedAt": "2026-12-16"
-    },
-    {
-      "title": "Voos nacionais no Azul Fidelidade",
-      "highlight": "a partir de 2.800 pontos",
-      "url": "https://pontospravoar.com/alerta-ppv-passagens-azul-fidelidade-2800-pontos-taxas/",
+      "title": "Transferência bonificada na Smiles",
+      "highlight": "até 80% de bônus",
+      "url": "https://pontospravoar.com/smiles-oferece-ate-80-porcento-bonus-transferencia-pontos-parceiros/",
       "source": "pontospravoar.com",
-      "checkedAt": "2026-12-16"
+      "checkedAt": "2026-12-17",
+      "validUntil": "2026-12-18"
     },
     {
-      "title": "Compra de milhas no Clube Smiles",
-      "highlight": "milheiro a partir de R$ 12,42",
-      "url": "https://www.melhorescartoes.com.br/oferta-clube-smiles-15k-milhas-dez26.html",
-      "source": "melhorescartoes.com.br",
-      "checkedAt": "2026-12-16"
+      "title": "Transferência bonificada na Azul",
+      "highlight": "até 100% de bônus",
+      "url": "https://passageirodeprimeira.com/azul-fidelidade-oferece-ate-100-bonus-transferencias-pontos-cartoes-credito/",
+      "source": "passageirodeprimeira.com",
+      "checkedAt": "2026-12-17"
+    },
+    {
+      "title": "Passagens para Santa Cruz, Bolívia",
+      "highlight": "a partir de R$ 1.145 ida e volta",
+      "url": "https://www.melhoresdestinos.com.br/promocao/bolivia-barato-passagens-santa-cruz-1145",
+      "source": "melhoresdestinos.com.br",
+      "checkedAt": "2026-12-17"
+    },
+    {
+      "title": "Passagens para Miami saindo de Manaus",
+      "highlight": "a partir de R$ 1.829",
+      "url": "https://www.melhoresdestinos.com.br/promocao/passagens-aereas-miami-16-12-26",
+      "source": "melhoresdestinos.com.br",
+      "checkedAt": "2026-12-17"
+    },
+    {
+      "title": "Voos ao exterior com milhas Smiles",
+      "highlight": "a partir de 27.500 milhas",
+      "url": "https://pontospravoar.com/alerta-passagens-ppv-viaje-exterior-27500-milhas-smiles/",
+      "source": "pontospravoar.com",
+      "checkedAt": "2026-12-17"
+    },
+    {
+      "title": "Voos nacionais com pontos Azul",
+      "highlight": "a partir de 4.750 pontos",
+      "url": "https://passageirodeprimeira.com/azul-passagens-nacionais-a-partir-r-63-ou-4-750-pontos-taxas/",
+      "source": "passageirodeprimeira.com",
+      "checkedAt": "2026-12-17"
     }
   ]
 }
