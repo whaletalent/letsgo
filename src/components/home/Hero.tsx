@@ -46,8 +46,6 @@ function Orbit({ reduced }: { reduced: boolean }) {
         strokeDasharray="2 7"
       />
       <g transform={reduced ? "translate(300 470)" : undefined}>
-        {/* Red ring around the plane: it moves (and turns) with it. */}
-        <circle r="38" fill="none" stroke="#F2603F" strokeWidth="2.5" />
         {/* The letsGo plane; its nose points up-left in the source,
             so it is turned to face +x, the direction of travel. */}
         <g transform="rotate(150) scale(0.5) translate(-67.5 -45)">
@@ -260,9 +258,9 @@ export function Hero({ destinations }: { destinations: HeroDestination[] }) {
           {current && miles ? (
             <div
               key={`${current.slug}-${city.iata}`}
-              className={`glass-accent absolute top-[6%] right-[-2%] min-w-[200px] rounded-[22px] border border-white/40 p-4 text-ink shadow-[0_18px_40px_-18px_rgba(16,32,31,0.35)] ${previous ? "swap-in" : ""}`}
+              className={`hero-card absolute top-[6%] right-[-2%] min-w-[200px] rounded-[22px] p-4 text-white shadow-[0_18px_40px_-18px_rgba(16,32,31,0.35)] ${previous ? "swap-in" : ""}`}
             >
-              <div className="mono flex items-center gap-2 text-xs text-ink/75">
+              <div className="mono flex items-center gap-2 text-xs text-white/90">
                 <span>{city.iata}</span>
                 <span aria-hidden="true">→</span>
                 <span>{current.iata ?? current.name}</span>
@@ -270,10 +268,10 @@ export function Hero({ destinations }: { destinations: HeroDestination[] }) {
               <div className="serif mt-1.5 text-[32px] leading-[1.1]">
                 {current.name}
               </div>
-              <div className="mt-0.5 text-sm text-ink/80">
+              <div className="mt-0.5 text-sm text-white/90">
                 a partir de <b>{formatMiles(miles)} milhas</b>
               </div>
-              <div className="mono mt-1 text-[11px] uppercase text-ink/75">
+              <div className="mono mt-1 text-[11px] uppercase text-white/90">
                 {estimateLabel(current, formatDate)}
               </div>
             </div>

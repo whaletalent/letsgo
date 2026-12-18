@@ -87,7 +87,7 @@ export function BudgetExplorer({
                       className="!rounded-[14px]"
                     />
                     {isTop ? (
-                      <span className="absolute top-2.5 left-2.5 rounded-full bg-accent px-3 py-[7px] text-xs font-semibold text-ink">
+                      <span className="absolute top-2.5 left-2.5 rounded-full bg-accent-deep px-3 py-[7px] text-xs font-semibold text-white">
                         Melhor uso do saldo
                       </span>
                     ) : null}

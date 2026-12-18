@@ -170,8 +170,11 @@ test("hero card starts on Lisboa and moves to another destination every 5 s", as
 }) => {
   await page.clock.install({ time: new Date("2026-12-07T12:00:00") });
   await page.goto("/");
-  const card = page.locator("#topo .glass-accent");
+  const card = page.locator("#topo .hero-card");
   await expect(card).toContainText("Lisboa");
+  // The orbit animation appears once the hero has hydrated and read the
+  // motion preference: only then is the 5 s timer running.
+  await expect(page.locator("#topo animateMotion").first()).toBeAttached();
   await page.clock.runFor(5500);
   await expect(card).not.toContainText("Lisboa");
   await expect(card).toContainText("milhas");
@@ -183,7 +186,7 @@ test("hero card stays put when the reader prefers less motion", async ({
   await page.emulateMedia({ reducedMotion: "reduce" });
   await page.clock.install({ time: new Date("2026-12-07T12:00:00") });
   await page.goto("/");
-  const card = page.locator("#topo .glass-accent");
+  const card = page.locator("#topo .hero-card");
   await expect(card).toContainText("Lisboa");
   await page.clock.runFor(11000);
   await expect(card).toContainText("Lisboa");

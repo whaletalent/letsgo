@@ -4,6 +4,8 @@
   --color-paper: #f5f2ec;
   --color-ink: #10201f;
   --color-accent: #f2603f;
+  /* Red behind white text: #f2603f gives 3.2:1, this one 4.7:1 (AA). */
+  --color-accent-deep: #d2401f;
   --color-sea: #0f6e6a;
   --color-mint: #dcede8;
   --color-sun: #f6c453;
@@ -253,18 +255,9 @@ body {
   }
 }
 
-/* The hero's destination card: the theme's red, translucent. */
-.glass-accent {
-  background: rgba(242, 96, 63, 0.55);
-  backdrop-filter: blur(16px) saturate(160%);
-  -webkit-backdrop-filter: blur(16px) saturate(160%);
-}
-
-@media (prefers-reduced-transparency: reduce) {
-  .glass-accent {
-    background: var(--color-accent) !important;
-    backdrop-filter: none !important;
-  }
+/* The hero's destination card: solid red with white text. */
+.hero-card {
+  background: var(--color-accent-deep);
 }
 
 /* Hero swap: the next destination's card settles in, its photo fades in. */
