@@ -1,48 +1,42 @@
 {
-  "updatedAt": "2026-12-17",
+  "updatedAt": "2026-12-19",
   "items": [
     {
-      "title": "Transferência bonificada na Smiles",
+      "title": "Bônus de transferência na Smiles",
       "highlight": "até 80% de bônus",
-      "url": "https://pontospravoar.com/smiles-oferece-ate-80-porcento-bonus-transferencia-pontos-parceiros/",
-      "source": "pontospravoar.com",
-      "checkedAt": "2026-12-17",
-      "validUntil": "2026-12-18"
-    },
-    {
-      "title": "Transferência bonificada na Azul",
-      "highlight": "até 100% de bônus",
-      "url": "https://passageirodeprimeira.com/azul-fidelidade-oferece-ate-100-bonus-transferencias-pontos-cartoes-credito/",
-      "source": "passageirodeprimeira.com",
-      "checkedAt": "2026-12-17"
-    },
-    {
-      "title": "Passagens para Santa Cruz, Bolívia",
-      "highlight": "a partir de R$ 1.145 ida e volta",
-      "url": "https://www.melhoresdestinos.com.br/promocao/bolivia-barato-passagens-santa-cruz-1145",
+      "url": "https://www.melhoresdestinos.com.br/milhas/smiles-80-bonus-bancos-prorrogado-dez26",
       "source": "melhoresdestinos.com.br",
-      "checkedAt": "2026-12-17"
+      "checkedAt": "2026-12-19",
+      "validUntil": "2026-12-20"
     },
     {
-      "title": "Passagens para Miami saindo de Manaus",
-      "highlight": "a partir de R$ 1.829",
-      "url": "https://www.melhoresdestinos.com.br/promocao/passagens-aereas-miami-16-12-26",
-      "source": "melhoresdestinos.com.br",
-      "checkedAt": "2026-12-17"
-    },
-    {
-      "title": "Voos ao exterior com milhas Smiles",
-      "highlight": "a partir de 27.500 milhas",
-      "url": "https://pontospravoar.com/alerta-passagens-ppv-viaje-exterior-27500-milhas-smiles/",
-      "source": "pontospravoar.com",
-      "checkedAt": "2026-12-17"
-    },
-    {
-      "title": "Voos nacionais com pontos Azul",
-      "highlight": "a partir de 4.750 pontos",
-      "url": "https://passageirodeprimeira.com/azul-passagens-nacionais-a-partir-r-63-ou-4-750-pontos-taxas/",
+      "title": "Desconto em resgates Azul Itaú",
+      "highlight": "até 20% de desconto",
+      "url": "https://passageirodeprimeira.com/azul-oferece-ate-20-de-desconto-no-resgate-de-passagens-para-portadores-do-cartao-azul-itau-5/",
       "source": "passageirodeprimeira.com",
-      "checkedAt": "2026-12-17"
+      "checkedAt": "2026-12-19",
+      "validUntil": "2026-12-20"
+    },
+    {
+      "title": "Passagens para os EUA com milhas Smiles",
+      "highlight": "a partir de 43.800 milhas",
+      "url": "https://pontospravoar.com/alerta-ppv-passagens-estados-unidos-43800-milhas-smiles-taxas/",
+      "source": "pontospravoar.com",
+      "checkedAt": "2026-12-19"
+    },
+    {
+      "title": "Madri ou Barcelona com bagagem",
+      "highlight": "a partir de R$ 3.451 ida e volta",
+      "url": "https://www.melhoresdestinos.com.br/promocao/passagens-aereas-espanha-madri-barcelona-18-12-26",
+      "source": "melhoresdestinos.com.br",
+      "checkedAt": "2026-12-19"
+    },
+    {
+      "title": "Voos nacionais para o Réveillon",
+      "highlight": "a partir de R$ 452 ida e volta",
+      "url": "https://www.melhoresdestinos.com.br/promocao/passagens-aereas-nacionais-reveillon-18-12-26",
+      "source": "melhoresdestinos.com.br",
+      "checkedAt": "2026-12-19"
     }
   ]
 }
