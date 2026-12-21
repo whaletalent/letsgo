@@ -1,42 +1,35 @@
 {
-  "updatedAt": "2026-12-19",
+  "updatedAt": "2026-12-21",
   "items": [
     {
-      "title": "Bônus de transferência na Smiles",
-      "highlight": "até 80% de bônus",
-      "url": "https://www.melhoresdestinos.com.br/milhas/smiles-80-bonus-bancos-prorrogado-dez26",
-      "source": "melhoresdestinos.com.br",
-      "checkedAt": "2026-12-19",
-      "validUntil": "2026-12-20"
-    },
-    {
-      "title": "Desconto em resgates Azul Itaú",
-      "highlight": "até 20% de desconto",
-      "url": "https://passageirodeprimeira.com/azul-oferece-ate-20-de-desconto-no-resgate-de-passagens-para-portadores-do-cartao-azul-itau-5/",
+      "title": "Pontos Livelo com desconto",
+      "highlight": "55% off, milheiro R$ 29,93",
+      "url": "https://passageirodeprimeira.com/livelo-oferece-55-de-desconto-na-compra-de-pontos-milheiro-a-partir-de-r-2993/",
       "source": "passageirodeprimeira.com",
-      "checkedAt": "2026-12-19",
-      "validUntil": "2026-12-20"
+      "checkedAt": "2026-12-21",
+      "validUntil": "2026-12-22"
     },
     {
-      "title": "Passagens para os EUA com milhas Smiles",
-      "highlight": "a partir de 43.800 milhas",
-      "url": "https://pontospravoar.com/alerta-ppv-passagens-estados-unidos-43800-milhas-smiles-taxas/",
-      "source": "pontospravoar.com",
-      "checkedAt": "2026-12-19"
+      "title": "Passagem nacional com pontos Azul",
+      "highlight": "até 25% de desconto",
+      "url": "https://passageirodeprimeira.com/azul-fidelidade-oferece-ate-25-de-desconto-em-passagens-nacionais/",
+      "source": "passageirodeprimeira.com",
+      "checkedAt": "2026-12-21",
+      "validUntil": "2026-12-23"
     },
     {
-      "title": "Madri ou Barcelona com bagagem",
-      "highlight": "a partir de R$ 3.451 ida e volta",
-      "url": "https://www.melhoresdestinos.com.br/promocao/passagens-aereas-espanha-madri-barcelona-18-12-26",
+      "title": "Passagens para Lisboa e Porto",
+      "highlight": "a partir de R$ 3.487",
+      "url": "https://www.melhoresdestinos.com.br/promocao/passagens-aereas-portugal-lisboa-porto-21-12-26",
       "source": "melhoresdestinos.com.br",
-      "checkedAt": "2026-12-19"
+      "checkedAt": "2026-12-21"
     },
     {
-      "title": "Voos nacionais para o Réveillon",
-      "highlight": "a partir de R$ 452 ida e volta",
-      "url": "https://www.melhoresdestinos.com.br/promocao/passagens-aereas-nacionais-reveillon-18-12-26",
+      "title": "Passagens para Miami",
+      "highlight": "a partir de R$ 2.230",
+      "url": "https://www.melhoresdestinos.com.br/promocao/passagens-para-miami-21dez26",
       "source": "melhoresdestinos.com.br",
-      "checkedAt": "2026-12-19"
+      "checkedAt": "2026-12-21"
     }
   ]
 }
