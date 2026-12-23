@@ -1,6 +1,6 @@
 {
-  "rate": 5.6635,
-  "date": "2026-12-22",
-  "source": "https://olinda.bcb.gov.br/olinda/servico/PTAX/versao/v1/odata/CotacaoDolarDia(dataCotacao=@dataCotacao)?@dataCotacao='12-22-2026'&$format=json",
+  "rate": 5.6568,
+  "date": "2026-12-23",
+  "source": "https://olinda.bcb.gov.br/olinda/servico/PTAX/versao/v1/odata/CotacaoDolarDia(dataCotacao=@dataCotacao)?@dataCotacao='12-23-2026'&$format=json",
   "verified": true
 }
