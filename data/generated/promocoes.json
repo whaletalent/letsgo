@@ -1,35 +1,63 @@
 {
-  "updatedAt": "2026-12-21",
+  "updatedAt": "2026-12-23",
   "items": [
     {
-      "title": "Pontos Livelo com desconto",
-      "highlight": "55% off, milheiro R$ 29,93",
-      "url": "https://passageirodeprimeira.com/livelo-oferece-55-de-desconto-na-compra-de-pontos-milheiro-a-partir-de-r-2993/",
-      "source": "passageirodeprimeira.com",
-      "checkedAt": "2026-12-21",
-      "validUntil": "2026-12-22"
+      "title": "Gift Milhas Smiles com desconto",
+      "highlight": "77,5% de desconto",
+      "url": "https://pontospravoar.com/gift-milhas-smiles-oferece-775-de-desconto-na-compra-de-milhas-para-presentear/",
+      "source": "pontospravoar.com",
+      "checkedAt": "2026-12-23",
+      "validUntil": "2027-01-04"
     },
     {
-      "title": "Passagem nacional com pontos Azul",
-      "highlight": "até 25% de desconto",
-      "url": "https://passageirodeprimeira.com/azul-fidelidade-oferece-ate-25-de-desconto-em-passagens-nacionais/",
+      "title": "Bônus Nubank Ultravioleta na LATAM Pass",
+      "highlight": "35% de bônus extra",
+      "url": "https://passageirodeprimeira.com/prorrogado-cliente-nubank-ultravioleta-ativar-modo-latam-pass-ganhar-35-bonus-1a-transferencia/",
       "source": "passageirodeprimeira.com",
-      "checkedAt": "2026-12-21",
+      "checkedAt": "2026-12-23",
       "validUntil": "2026-12-23"
     },
     {
-      "title": "Passagens para Lisboa e Porto",
-      "highlight": "a partir de R$ 3.487",
-      "url": "https://www.melhoresdestinos.com.br/promocao/passagens-aereas-portugal-lisboa-porto-21-12-26",
+      "title": "Passagem para Santiago, ida e volta",
+      "highlight": "a partir de R$ 1.271",
+      "url": "https://www.melhoresdestinos.com.br/promocao/passagens-aereas-chile-santiago-23-12-26",
       "source": "melhoresdestinos.com.br",
-      "checkedAt": "2026-12-21"
+      "checkedAt": "2026-12-23"
     },
     {
-      "title": "Passagens para Miami",
-      "highlight": "a partir de R$ 2.230",
-      "url": "https://www.melhoresdestinos.com.br/promocao/passagens-para-miami-21dez26",
+      "title": "Passagem do Rio para Nova York",
+      "highlight": "a partir de R$ 2.681",
+      "url": "https://www.melhoresdestinos.com.br/promocao/passagens-aereas-nova-york-22-12-26",
       "source": "melhoresdestinos.com.br",
-      "checkedAt": "2026-12-21"
+      "checkedAt": "2026-12-23"
+    },
+    {
+      "title": "Voos internacionais com milhas Smiles",
+      "highlight": "a partir de 29.000 milhas",
+      "url": "https://pontospravoar.com/alerta-ppv-passagens-internacionais-29000-milhas-smiles-taxas/",
+      "source": "pontospravoar.com",
+      "checkedAt": "2026-12-23"
+    },
+    {
+      "title": "Voos nacionais com milhas Smiles",
+      "highlight": "a partir de 7.200 milhas",
+      "url": "https://pontospravoar.com/alerta-ppv-confira-oportunidades-de-emissoes-nacionais-a-partir-de-7-200-milhas-smiles/",
+      "source": "pontospravoar.com",
+      "checkedAt": "2026-12-23"
+    },
+    {
+      "title": "Cidade do Cabo com milhas Smiles",
+      "highlight": "a partir de 73 mil milhas",
+      "url": "https://passageirodeprimeira.com/muito-barato-voe-para-a-cidade-do-cabo-a-partir-de-73-mil-milhas-smiles-taxas/",
+      "source": "passageirodeprimeira.com",
+      "checkedAt": "2026-12-23"
+    },
+    {
+      "title": "Trecho para Punta Cana com pontos Azul",
+      "highlight": "a partir de 75 mil pontos",
+      "url": "https://passageirodeprimeira.com/trecho-para-punta-cana-a-partir-de-75-mil-pontos-azul-taxas/",
+      "source": "passageirodeprimeira.com",
+      "checkedAt": "2026-12-23"
     }
   ]
 }
