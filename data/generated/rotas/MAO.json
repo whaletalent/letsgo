@@ -520,5 +520,29 @@
     "priceBRL": 1686,
     "departDate": "2027-01-24",
     "fetchedAt": "2026-12-25"
+  },
+  {
+    "to": "BSB",
+    "priceBRL": 1182,
+    "departDate": "2027-01-25",
+    "fetchedAt": "2026-12-26"
+  },
+  {
+    "to": "CTG",
+    "priceBRL": 3725,
+    "departDate": "2027-01-24",
+    "fetchedAt": "2026-12-26"
+  },
+  {
+    "to": "FLN",
+    "priceBRL": 1699,
+    "departDate": "2027-04-02",
+    "fetchedAt": "2026-12-26"
+  },
+  {
+    "to": "SLZ",
+    "priceBRL": 1686,
+    "departDate": "2027-01-24",
+    "fetchedAt": "2026-12-26"
   }
 ]
