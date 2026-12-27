@@ -1,40 +1,49 @@
 {
-  "updatedAt": "2026-12-25",
+  "updatedAt": "2026-12-27",
   "items": [
     {
-      "title": "Bônus de adesão no Clube Smiles 1.000",
-      "highlight": "até 14 mil milhas de bônus",
-      "url": "https://pontospravoar.com/segue-valendo-clube-smiles-1000-ate-15-mil-milhas-adesao-milheiro-12-reais-42-centavos/",
-      "source": "pontospravoar.com",
-      "checkedAt": "2026-12-25"
+      "title": "Turkish: resgates com desconto",
+      "highlight": "30% off em 100+ destinos",
+      "url": "https://passageirodeprimeira.com/turkish-airlines-oferece-30-de-desconto-em-resgates-com-milhas-para-mais-de-100-destinos/",
+      "source": "passageirodeprimeira.com",
+      "checkedAt": "2026-12-27",
+      "validUntil": "2026-12-28"
     },
     {
-      "title": "Passagem para Santiago, no Chile",
+      "title": "Clube Smiles 1.000 com cupom",
+      "highlight": "milheiro a partir de R$ 13,07",
+      "url": "https://passageirodeprimeira.com/milheiro-smiles-a-partir-de-r-1307-assinando-o-clube-1-000-por-6-meses/",
+      "source": "passageirodeprimeira.com",
+      "checkedAt": "2026-12-27",
+      "validUntil": "2026-12-31"
+    },
+    {
+      "title": "Passagens internacionais em pontos",
+      "highlight": "a partir de 7.120 pontos",
+      "url": "https://pontospravoar.com/alerta-ppv-passagens-internacionais-7120-pontos-taxas/",
+      "source": "pontospravoar.com",
+      "checkedAt": "2026-12-27"
+    },
+    {
+      "title": "Passagem para Santiago",
       "highlight": "a partir de R$ 1.271 ida e volta",
       "url": "https://www.melhoresdestinos.com.br/promocao/passagens-aereas-chile-santiago-23-12-26",
       "source": "melhoresdestinos.com.br",
-      "checkedAt": "2026-12-25"
+      "checkedAt": "2026-12-27"
     },
     {
-      "title": "Passagem para Nova York saindo do Rio",
-      "highlight": "a partir de R$ 2.681 ida e volta",
-      "url": "https://www.melhoresdestinos.com.br/promocao/passagens-aereas-nova-york-22-12-26",
+      "title": "Passagem para Buenos Aires",
+      "highlight": "a partir de R$ 1.364 ida e volta",
+      "url": "https://www.melhoresdestinos.com.br/promocao/passagens-aereas-buenos-aires-22-12-26",
       "source": "melhoresdestinos.com.br",
-      "checkedAt": "2026-12-25"
+      "checkedAt": "2026-12-27"
     },
     {
-      "title": "Buenos Aires com pontos Azul",
-      "highlight": "a partir de 18.500 pontos",
-      "url": "https://pontospravoar.com/alerta-ppv-azul-pelo-mundo-tem-voos-para-buenos-aires-a-partir-de-18-500-pontos/",
-      "source": "pontospravoar.com",
-      "checkedAt": "2026-12-25"
-    },
-    {
-      "title": "Voos nacionais com milhas LATAM",
-      "highlight": "a partir de 3.613 milhas",
-      "url": "https://passageirodeprimeira.com/emita-passagens-nacionais-na-latam-a-partir-de-3-613-milhas-taxas/",
+      "title": "Smiles para Miami em milhas",
+      "highlight": "a partir de 71 mil milhas",
+      "url": "https://passageirodeprimeira.com/smiles-tem-passagens-para-miami-a-partir-de-71-mil-milhas-taxas/",
       "source": "passageirodeprimeira.com",
-      "checkedAt": "2026-12-25"
+      "checkedAt": "2026-12-27"
     }
   ]
 }
