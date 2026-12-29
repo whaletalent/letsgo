@@ -1,49 +1,55 @@
 {
-  "updatedAt": "2026-12-27",
+  "updatedAt": "2026-12-29",
   "items": [
     {
-      "title": "Turkish: resgates com desconto",
-      "highlight": "30% off em 100+ destinos",
-      "url": "https://passageirodeprimeira.com/turkish-airlines-oferece-30-de-desconto-em-resgates-com-milhas-para-mais-de-100-destinos/",
-      "source": "passageirodeprimeira.com",
-      "checkedAt": "2026-12-27",
-      "validUntil": "2026-12-28"
-    },
-    {
-      "title": "Clube Smiles 1.000 com cupom",
-      "highlight": "milheiro a partir de R$ 13,07",
-      "url": "https://passageirodeprimeira.com/milheiro-smiles-a-partir-de-r-1307-assinando-o-clube-1-000-por-6-meses/",
-      "source": "passageirodeprimeira.com",
-      "checkedAt": "2026-12-27",
-      "validUntil": "2026-12-31"
-    },
-    {
-      "title": "Passagens internacionais em pontos",
-      "highlight": "a partir de 7.120 pontos",
-      "url": "https://pontospravoar.com/alerta-ppv-passagens-internacionais-7120-pontos-taxas/",
+      "title": "Transferência bonificada na Smiles",
+      "highlight": "até 80% de bônus",
+      "url": "https://pontospravoar.com/ultimo-dia-smiles-oferece-ate-80-porcento-bonus-transferencias-pontos/",
       "source": "pontospravoar.com",
-      "checkedAt": "2026-12-27"
+      "checkedAt": "2026-12-29",
+      "validUntil": "2026-12-29"
     },
     {
-      "title": "Passagem para Santiago",
-      "highlight": "a partir de R$ 1.271 ida e volta",
+      "title": "Praias pelo Brasil com pontos Azul",
+      "highlight": "a partir de 5.000 pontos",
+      "url": "https://pontospravoar.com/alerta-ppv-passagens-destinos-praia-5-mil-pontos-azul-fidelidade/",
+      "source": "pontospravoar.com",
+      "checkedAt": "2026-12-29"
+    },
+    {
+      "title": "Passagens nacionais de verão na Azul",
+      "highlight": "a partir de 4.700 pontos",
+      "url": "https://passageirodeprimeira.com/azul-tem-passagens-nacionais-no-verao-a-partir-de-4-700-pontos-taxas/",
+      "source": "passageirodeprimeira.com",
+      "checkedAt": "2026-12-29"
+    },
+    {
+      "title": "Buenos Aires com milhas Smiles",
+      "highlight": "a partir de 30.500 milhas",
+      "url": "https://pontospravoar.com/alerta-ppv-confira-passagens-buenos-aires-30-mil-milhas-smiles/",
+      "source": "pontospravoar.com",
+      "checkedAt": "2026-12-29"
+    },
+    {
+      "title": "São Paulo–Fortaleza com milhas LATAM",
+      "highlight": "10 mil milhas o trecho",
+      "url": "https://www.melhoresdestinos.com.br/milhas/voos-sao-for-latam-28dez26",
+      "source": "melhoresdestinos.com.br",
+      "checkedAt": "2026-12-29"
+    },
+    {
+      "title": "Fortaleza–Madri com Avios Iberia",
+      "highlight": "a partir de 16 mil Avios",
+      "url": "https://passageirodeprimeira.com/voe-de-fortaleza-para-madri-a-partir-de-16-mil-avios-iberia-club-taxas/",
+      "source": "passageirodeprimeira.com",
+      "checkedAt": "2026-12-29"
+    },
+    {
+      "title": "Passagens para Santiago do Chile",
+      "highlight": "a partir de R$ 1.271",
       "url": "https://www.melhoresdestinos.com.br/promocao/passagens-aereas-chile-santiago-23-12-26",
       "source": "melhoresdestinos.com.br",
-      "checkedAt": "2026-12-27"
-    },
-    {
-      "title": "Passagem para Buenos Aires",
-      "highlight": "a partir de R$ 1.364 ida e volta",
-      "url": "https://www.melhoresdestinos.com.br/promocao/passagens-aereas-buenos-aires-22-12-26",
-      "source": "melhoresdestinos.com.br",
-      "checkedAt": "2026-12-27"
-    },
-    {
-      "title": "Smiles para Miami em milhas",
-      "highlight": "a partir de 71 mil milhas",
-      "url": "https://passageirodeprimeira.com/smiles-tem-passagens-para-miami-a-partir-de-71-mil-milhas-taxas/",
-      "source": "passageirodeprimeira.com",
-      "checkedAt": "2026-12-27"
+      "checkedAt": "2026-12-29"
     }
   ]
 }
