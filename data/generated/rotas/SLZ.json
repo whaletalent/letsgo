@@ -370,5 +370,17 @@
     "priceBRL": 3169,
     "departDate": "2027-05-19",
     "fetchedAt": "2026-12-29"
+  },
+  {
+    "to": "FLN",
+    "priceBRL": 2162,
+    "departDate": "2027-02-05",
+    "fetchedAt": "2026-12-30"
+  },
+  {
+    "to": "SCL",
+    "priceBRL": 3177,
+    "departDate": "2027-05-27",
+    "fetchedAt": "2026-12-30"
   }
 ]
