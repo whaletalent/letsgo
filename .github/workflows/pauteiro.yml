@@ -99,7 +99,7 @@ jobs:
       # plus CI-only rules against reading credentials and escaping the workspace.
       - name: Run the agent
         id: claude
-        uses: anthropics/claude-code-action@d305b0f28abc435c6c13fb5a49abec683fbfc74f # v1.0.296
+        uses: anthropics/claude-code-action@bbf0250c9672175517039bce8e01e0ec1dfc7b23 # v1.0.298
         env:
           # Strips the Claude token from the environment of the agent's commands.
           CLAUDE_CODE_SUBPROCESS_ENV_SCRUB: "1"
@@ -341,7 +341,7 @@ jobs:
       # Minted only here, on a runner the agent never ran on.
       - name: Create the write App token
         id: app-write
-        uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc # v3.4.0
+        uses: actions/create-github-app-token@acaece7d8da19e4b5d04e168913c70a76932682e # v3.5.0
         with:
           client-id: ${{ secrets.LETSGO_CLIENT_ID }}
           private-key: ${{ secrets.LETSGO_APP_PRIVATE_KEY }}
