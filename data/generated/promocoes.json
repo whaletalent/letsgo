@@ -1,26 +1,20 @@
 {
-  "updatedAt": "2026-12-31",
+  "updatedAt": "2027-01-01",
   "items": [
-    {
-      "title": "Passagens para os EUA em 2027",
-      "highlight": "a partir de R$ 2.244 ida e volta",
-      "url": "https://www.melhoresdestinos.com.br/promocao/estados-unidos-em-2027-voos-para-miami-orlando-nova-york-e-los-angeles-a-partir-de-r-2-244-ida-e-volta",
-      "source": "melhoresdestinos.com.br",
-      "checkedAt": "2026-12-31"
-    },
-    {
-      "title": "São Paulo – Cape Town direto",
-      "highlight": "a partir de R$ 3.058 ida e volta",
-      "url": "https://www.melhoresdestinos.com.br/promocao/africa-do-sul-bom-preco-cape-town-3058",
-      "source": "melhoresdestinos.com.br",
-      "checkedAt": "2026-12-31"
-    },
     {
       "title": "Turbo Livelo: compra de pontos",
       "highlight": "milheiro a partir de R$ 30,38",
       "url": "https://passageirodeprimeira.com/multiplique-seus-pontos-em-ate-15x-com-o-turbo-livelo-milheiro-a-partir-de-r-3038/",
       "source": "passageirodeprimeira.com",
-      "checkedAt": "2026-12-31",
+      "checkedAt": "2027-01-01",
+      "validUntil": "2027-01-04"
+    },
+    {
+      "title": "Bônus de adesão no Clube Smiles 1.000",
+      "highlight": "até 15 mil milhas",
+      "url": "https://pontospravoar.com/ultimos-dias-smiles-oferece-ate-15-mil-milhas-adesao-clube-1000/",
+      "source": "pontospravoar.com",
+      "checkedAt": "2027-01-01",
       "validUntil": "2027-01-04"
     },
     {
@@ -28,7 +22,28 @@
       "highlight": "a partir de 8.600 milhas + taxas",
       "url": "https://pontospravoar.com/alerta-passagens-ppv-voos-internacionais-8600-milhas-smiles-taxas/",
       "source": "pontospravoar.com",
-      "checkedAt": "2026-12-31"
+      "checkedAt": "2027-01-01"
+    },
+    {
+      "title": "Fortaleza–Lisboa com LATAM Pass",
+      "highlight": "a partir de 69.002 milhas + taxas",
+      "url": "https://passageirodeprimeira.com/voe-de-fortaleza-para-lisboa-a-partir-de-69-mil-milhas-latam-pass-taxas/",
+      "source": "passageirodeprimeira.com",
+      "checkedAt": "2027-01-01"
+    },
+    {
+      "title": "Estados Unidos em 2027",
+      "highlight": "a partir de R$ 2.244 ida e volta",
+      "url": "https://www.melhoresdestinos.com.br/promocao/estados-unidos-em-2027-voos-para-miami-orlando-nova-york-e-los-angeles-a-partir-de-r-2-244-ida-e-volta",
+      "source": "melhoresdestinos.com.br",
+      "checkedAt": "2027-01-01"
+    },
+    {
+      "title": "Europa com a TAP em 10x sem juros",
+      "highlight": "a partir de R$ 4.125 ida e volta",
+      "url": "https://www.melhoresdestinos.com.br/promocao/europa-com-a-tap-10x-4125",
+      "source": "melhoresdestinos.com.br",
+      "checkedAt": "2027-01-01"
     }
   ]
 }
