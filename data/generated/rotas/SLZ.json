@@ -388,5 +388,11 @@
     "priceBRL": 1739,
     "departDate": "2027-02-05",
     "fetchedAt": "2026-12-31"
+  },
+  {
+    "to": "FLN",
+    "priceBRL": 1788,
+    "departDate": "2027-02-05",
+    "fetchedAt": "2027-01-01"
   }
 ]
